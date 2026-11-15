@@ -49,6 +49,7 @@
     "embla-carousel-react": "^8.6.0",
     "input-otp": "^1.5.0",
     "lucide-react": "^1.48.0",
+    "pg": "^8.23.1",
     "react": "^19.2.8",
     "react-day-picker": "^8.10.1",
     "react-dom": "^19.2.8",
