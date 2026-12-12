@@ -26,6 +26,7 @@ import Requests from '@/lib/pages/Requests';
 import Notifications from '@/lib/pages/Notifications';
 import Analytics from '@/lib/pages/Analytics';
 import WeeklyReport from '@/lib/pages/WeeklyReport';
+import MonthlyReport from '@/lib/pages/MonthlyReport';
 import SettingsPage from '@/lib/pages/Settings';
 import SearchPage from '@/lib/pages/Search';
 import Login from '@/lib/pages/Login';
@@ -60,6 +61,7 @@ const AuthenticatedApp = () => {
           <Route path="/notifications" element={<Notifications />} />
           <Route path="/analytics" element={<Analytics />} />
           <Route path="/reports/weekly" element={<WeeklyReport />} />
+          <Route path="/reports/monthly" element={<MonthlyReport />} />
           <Route path="/settings" element={<SettingsPage />} />
           <Route path="/search" element={<SearchPage />} />
         </Route>

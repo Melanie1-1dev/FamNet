@@ -4,7 +4,7 @@ import { useFamily } from "@/lib/FamilyContext";
 import QuickAdd from "@/Components/QuickAdd";
 import {
   Home, Users, ClipboardList, CheckSquare, Calendar, Wallet,
-  ShoppingCart, Target, FileText, Bell, BarChart3, Settings,
+  ShoppingCart, Target, FileText, Bell, BarChart3, Settings, FileSpreadsheet,
   Menu, X, Plus, Search, LogOut, ClipboardCheck
 } from "lucide-react";
 import { db } from "@/api/db";
@@ -22,6 +22,7 @@ const NAV = [
   { to: "/notifications", label: "Notifications", icon: Bell },
   { to: "/analytics", label: "Analytics", icon: BarChart3 },
   { to: "/reports/weekly", label: "Weekly Report", icon: ClipboardCheck },
+  { to: "/reports/monthly", label: "Monthly Finance Report", icon: FileSpreadsheet },
   { to: "/settings", label: "Settings", icon: Settings },
 ];
 

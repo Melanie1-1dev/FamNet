@@ -49,6 +49,7 @@ export default function GoogleSignInButton({ onSuccess, onError }) {
         if (cancelled || !boxRef.current) return;
         window.google.accounts.id.initialize({
           client_id: CLIENT_ID,
+          auto_select: true,
           callback: async (response) => {
             try { cb.current.onSuccess?.(await signInWithGoogleCredential(response.credential)); }
             catch (err) { cb.current.onError?.(err.message || "Google sign-in failed"); }
