@@ -8,6 +8,7 @@ import { Label } from "@/Components/ui/label";
 import { LogIn, Mail, Lock, Loader2 } from "lucide-react";
 import AuthLayout from "@/Components/AuthLayout";
 import { safeReturnTo } from "@/lib/authReturnTo";
+import signupBackground from "@/assets/signup-bgimg.jpg";
 
 export default function Login() {
   const [email, setEmail] = useState("");
@@ -34,6 +35,7 @@ export default function Login() {
       icon={LogIn}
       title="Welcome back"
       subtitle="Log in to your account"
+      backgroundImage={signupBackground}
       footer={
         <>
           Don't have an account?{" "}

@@ -10,6 +10,8 @@ import {
   Users, ClipboardList, CheckSquare, Calendar, MessageSquare,
   TrendingUp, TrendingDown, PiggyBank, Wallet, AlertCircle, Activity, ArrowRight
 } from "lucide-react";
+import homepageImage from "@/assets/homepage-img.jpg";
+import familyLogo from "@/assets/famnet-logo.jpg";
 
 const PERIODS = [
   { key: "week", label: "This Week" },
@@ -89,12 +91,21 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-5 max-w-7xl mx-auto">
-      <div className="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
-        <div>
-          <h1 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Welcome back 👋</h1>
-          <p className="text-sm text-stone-400">{family?.name} • here's your family overview</p>
+      <section className="home-hero relative isolate flex min-h-[250px] items-end overflow-hidden rounded-[2rem] bg-cover bg-center px-6 py-7 shadow-lg shadow-amber-950/10 sm:min-h-[290px] sm:px-10 sm:py-9" style={{ backgroundImage: `linear-gradient(90deg, rgba(23,32,26,.82) 0%, rgba(33,34,27,.58) 48%, rgba(43,35,26,.12) 100%), url(${homepageImage})` }}>
+        <div className="home-logo-bob absolute right-5 top-5 rounded-full border border-white/40 bg-white/90 p-1.5 shadow-lg backdrop-blur sm:right-8 sm:top-8">
+          <img src={familyLogo} alt="" className="h-11 w-11 rounded-full object-cover sm:h-14 sm:w-14" />
         </div>
-        <div className="flex gap-1 p-1 bg-stone-100 dark:bg-stone-800 rounded-xl">
+        <div className="relative max-w-2xl text-white">
+          <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-3 py-1.5 text-xs font-semibold tracking-wide text-amber-50 backdrop-blur"><span aria-hidden="true">♥</span> YOUR FAMILY, ALL IN ONE PLACE</p>
+          <h1 className="text-3xl font-bold leading-tight drop-shadow-sm sm:text-4xl lg:text-5xl">A home for all the little things that matter.</h1>
+          <p className="mt-3 max-w-xl text-sm leading-6 text-white/85 sm:text-base">Welcome to {family?.name || "your family"}. Make room for shared plans, small wins, and the moments that bring you closer.</p>
+          <p className="mt-4 text-sm font-medium text-amber-100">Together is our favorite place.</p>
+        </div>
+      </section>
+
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-sm font-semibold text-stone-600 dark:text-stone-300">Your family at a glance</p>
+        <div className="flex w-fit gap-1 rounded-xl border border-amber-100 bg-white/85 p-1 shadow-sm dark:border-stone-800 dark:bg-stone-900">
           {PERIODS.map((p) => (
             <button key={p.key} onClick={() => setPeriod(p.key)}
               className={`px-3 py-1.5 rounded-lg text-xs font-medium transition-colors ${period === p.key ? "bg-white dark:bg-stone-700 text-emerald-700 dark:text-emerald-300 shadow-sm" : "text-stone-500"}`}>

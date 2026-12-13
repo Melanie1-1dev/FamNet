@@ -8,6 +8,7 @@ import {
   Menu, X, Plus, Search, LogOut, ClipboardCheck
 } from "lucide-react";
 import { db } from "@/api/db";
+import familyLogo from "@/assets/famnet-logo.jpg";
 
 const NAV = [
   { to: "/", label: "Dashboard", icon: Home },
@@ -44,7 +45,7 @@ export default function Layout() {
       {/* Sidebar - desktop */}
       <aside className={`fixed lg:static inset-y-0 left-0 z-40 w-64 bg-white dark:bg-stone-900 border-r border-stone-200 dark:border-stone-800 flex flex-col transition-transform duration-300 ${sidebarOpen ? "translate-x-0" : "-translate-x-full lg:translate-x-0"}`}>
         <div className="h-16 flex items-center gap-2 px-5 border-b border-stone-200 dark:border-stone-800">
-          <div className="w-9 h-9 rounded-xl bg-gradient-to-br from-emerald-500 to-teal-600 flex items-center justify-center text-white font-bold text-lg shadow-sm">F</div>
+          <img src={familyLogo} alt="FamNest" className="h-10 w-10 rounded-xl border border-emerald-100 bg-white object-cover shadow-sm" />
           <div>
             <div className="font-semibold text-stone-800 dark:text-stone-100 leading-tight">FamNest</div>
             <div className="text-[11px] text-stone-400">{family?.name || "Family Hub"}</div>

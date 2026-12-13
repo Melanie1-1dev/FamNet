@@ -8,6 +8,7 @@ import { Label } from "@/Components/ui/label";
 import { UserPlus, Mail, Lock, User, Loader2 } from "lucide-react";
 import AuthLayout from "@/Components/AuthLayout";
 import { safeReturnTo } from "@/lib/authReturnTo";
+import signupBackground from "@/assets/signup-bgimg.jpg";
 
 export default function Register() {
   const [fullName, setFullName] = useState("");
@@ -46,6 +47,7 @@ export default function Register() {
       icon={UserPlus}
       title="Create account"
       subtitle="Start organising your family"
+      backgroundImage={signupBackground}
       footer={
         <>
           Already have an account?{" "}

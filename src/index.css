@@ -2,6 +2,69 @@
 @tailwind components;
 @tailwind utilities;
 
+@keyframes authPhotoIn {
+  from { opacity: 0.65; transform: scale(1.035); }
+  to { opacity: 1; transform: scale(1); }
+}
+
+@keyframes authRiseIn {
+  from { opacity: 0; transform: translateY(18px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes authFloat {
+  0%, 100% { transform: translateY(0); }
+  50% { transform: translateY(-4px); }
+}
+
+@keyframes authHeartDrift {
+  0%, 100% { transform: translate3d(0, 0, 0) rotate(-7deg); opacity: .48; }
+  50% { transform: translate3d(5px, -14px, 0) rotate(7deg); opacity: .88; }
+}
+
+@keyframes authCardGlow {
+  0%, 100% { box-shadow: 0 24px 70px -35px rgba(73,55,28,.32); }
+  50% { box-shadow: 0 26px 76px -32px rgba(83,126,93,.30); }
+}
+
+@keyframes homePhotoDrift {
+  from { background-position: center, 47% 48%; }
+  to { background-position: center, 54% 53%; }
+}
+
+@keyframes authPhotoDrift {
+  from { background-position: 47% 48%; }
+  to { background-position: 54% 53%; }
+}
+
+.auth-photo-reveal { background-size: 108% 108%; animation: authPhotoIn 900ms cubic-bezier(.2,.75,.25,1) both, authPhotoDrift 28s ease-in-out 900ms infinite alternate; }
+.auth-float-heart { position: absolute; z-index: 1; pointer-events: none; color: rgba(255,248,220,.82); text-shadow: 0 4px 18px rgba(24,20,14,.24); animation: authHeartDrift 6s ease-in-out infinite; }
+.auth-heart-one { top: 18%; right: 13%; font-size: 2rem; }
+.auth-heart-two { top: 53%; right: 25%; font-size: 1.5rem; animation-delay: -2s; }
+.auth-heart-three { bottom: 14%; left: 48%; font-size: 1.25rem; animation-delay: -4s; }
+.auth-stagger { animation: authRiseIn 650ms cubic-bezier(.2,.75,.25,1) both; }
+.auth-delay-1 { animation-delay: 120ms; }
+.auth-delay-2 { animation-delay: 220ms; }
+.auth-delay-3 { animation-delay: 320ms; }
+.auth-delay-4 { animation-delay: 430ms; }
+.auth-content-reveal { animation: authRiseIn 650ms cubic-bezier(.2,.75,.25,1) 120ms both; }
+.auth-card-motion { animation: authCardGlow 7s ease-in-out infinite; transition: box-shadow 250ms ease, border-color 250ms ease, transform 250ms ease; }
+.auth-card-motion:focus-within { border-color: #c8dfcf; box-shadow: 0 24px 70px -32px rgba(43, 92, 62, .32); }
+.auth-card-motion input { transition: border-color 180ms ease, box-shadow 180ms ease, background-color 180ms ease; }
+.auth-card-motion input:focus-visible { box-shadow: 0 0 0 3px rgba(22, 101, 52, .12); }
+.auth-card-motion button { transition: transform 180ms ease, box-shadow 180ms ease, background-color 180ms ease; }
+.auth-card-motion button:hover:not(:disabled) { transform: translateY(-1px); }
+.auth-card-motion button:active:not(:disabled) { transform: translateY(0) scale(.99); }
+.auth-icon-float { animation: authFloat 4s ease-in-out 1.2s infinite; }
+.auth-page a { transition: color 180ms ease, opacity 180ms ease; }
+.home-hero { background-size: 100% 100%, 108% 108%; animation: homePhotoDrift 28s ease-in-out infinite alternate; }
+.home-logo-bob { animation: authFloat 5s ease-in-out infinite; }
+
+@media (prefers-reduced-motion: reduce) {
+  .auth-photo-reveal, .auth-float-heart, .auth-stagger, .auth-content-reveal, .auth-icon-float, .auth-card-motion, .home-hero, .home-logo-bob { animation: none !important; }
+  .auth-card-motion, .auth-card-motion input, .auth-card-motion button, .auth-page a { transition: none !important; }
+}
+
 @layer base {
   :root {
     --font-heading: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, "Helvetica Neue", Arial, sans-serif;

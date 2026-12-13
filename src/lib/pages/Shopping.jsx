@@ -71,11 +71,37 @@ export default function Shopping() {
     return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>FamNest Shopping List</title><style>body{font:15px Arial,sans-serif;color:#222;max-width:760px;margin:36px auto;padding:0 22px}h1{margin:0 0 6px}.muted,.empty{color:#666}.summary{display:flex;gap:12px;margin:20px 0}.summary div{flex:1;padding:12px;border:1px solid #ddd;border-radius:8px}.summary strong{display:block;margin-top:7px}h2{margin-top:28px;border-bottom:1px solid #ddd;padding-bottom:8px}ul{list-style:none;margin:0;padding:0}li{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid #eee}.check{font-size:21px;color:#16865f}.details{flex:1}.details small{display:block;color:#666;margin-top:4px}.price{font-weight:600;white-space:nowrap}.empty{padding:12px 0}@media print{body{margin:0;max-width:none}}</style><h1>Shopping List</h1><div class="muted">FamNest · ${escapeHtml(new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" }))}</div><div class="summary"><div>Estimated to buy<strong>${escapeHtml(RWF(estimated))}</strong></div><div>Spent on purchased items<strong>${escapeHtml(RWF(boughtTotal))}</strong></div></div><h2>To Buy (${pending.length})</h2>${renderItems(pending, false)}<h2>Purchased (${done.length})</h2>${renderItems(done, true)}</html>`;
   };
 
-  const downloadList = () => {
+  const downloadDocument = () => {
     const url = URL.createObjectURL(new Blob([buildListDocument()], { type: "text/html;charset=utf-8" }));
     const link = document.createElement("a");
     link.href = url;
     link.download = `FamNest-shopping-list-${currentMonth}.html`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const downloadExcelCsv = () => {
+    const safeCell = (value) => {
+      let text = String(value ?? "");
+      if (/^[\s]*[=+@\-]/.test(text)) text = `'${text}`;
+      return `"${text.replaceAll('"', '""')}"`;
+    };
+    const rows = [
+      ["FamNest Shopping List", ""],
+      ["Total spent on purchased items (RWF)", boughtTotal],
+      ["Estimated cost of items to buy (RWF)", estimated],
+      [],
+      ["Item", "Quantity", "Category", "Estimated cost (RWF)", "Actual cost (RWF)", "Status"],
+      ...d.shoppingItems.map((item) => [item.name, item.quantity, item.category, Number(item.estimated_price || 0), Number(item.actual_price || 0), item.purchased ? "Purchased" : "To buy"]),
+      ["Total spent on purchased items", "", "", "", boughtTotal, ""],
+    ];
+    const csv = rows.map((row) => row.map(safeCell).join(",")).join("\r\n");
+    const url = URL.createObjectURL(new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `FamNest-shopping-list-${currentMonth}.csv`;
     document.body.appendChild(link);
     link.click();
     link.remove();
@@ -96,6 +122,8 @@ export default function Shopping() {
   const pending = d.shoppingItems.filter((i) => !i.purchased);
   const done = d.shoppingItems.filter((i) => i.purchased);
   const totalEst = pending.reduce((s, i) => s + i.estimated_price, 0);
+  const estimated = totalEst;
+  const boughtTotal = done.reduce((sum, item) => sum + Number(item.actual_price || 0), 0);
   const now = new Date();
   const currentMonth = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}`;
   const spentThisMonth = d.expenses
@@ -107,10 +135,10 @@ export default function Shopping() {
       <div className="flex items-center justify-between">
         <div>
           <h1 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Shopping List</h1>
-          <p className="text-sm text-stone-400">Estimated to buy: {RWF(totalEst)} · Bought this month: {RWF(spentThisMonth)}</p>
+          <p className="text-sm text-stone-400">Estimated to buy: {RWF(totalEst)} · Spent on list items: {RWF(boughtTotal)} · Shopping this month: {RWF(spentThisMonth)}</p>
         </div>
         <div className="flex flex-wrap gap-2">
-          {d.shoppingItems.length > 0 && <><button onClick={downloadList} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-stone-200 bg-white text-stone-700 hover:bg-stone-50 text-sm font-semibold dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"><Download size={16} /> Download List</button><button onClick={printList} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-stone-200 bg-white text-stone-700 hover:bg-stone-50 text-sm font-semibold dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"><Printer size={16} /> Print / Save PDF</button></>}
+          {d.shoppingItems.length > 0 && <><button onClick={downloadExcelCsv} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-stone-200 bg-white text-stone-700 hover:bg-stone-50 text-sm font-semibold dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"><Download size={16} /> Download Excel CSV</button><button onClick={downloadDocument} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-stone-200 bg-white text-stone-700 hover:bg-stone-50 text-sm font-semibold dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"><Download size={16} /> Download Checklist</button><button onClick={printList} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-stone-200 bg-white text-stone-700 hover:bg-stone-50 text-sm font-semibold dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"><Printer size={16} /> Print / Save PDF</button></>}
           <button onClick={() => setOpen(true)} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold"><Plus size={18} /> Add Items</button>
         </div>
       </div>
