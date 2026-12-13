@@ -5,7 +5,7 @@ import { useFamily } from "@/lib/FamilyContext";
 import { useFamilyData } from "@/lib/useFamilyData";
 import { SectionCard, EmptyState, Badge } from "@/Components/uiBits";
 import { RWF } from "@/lib/famNestUtils";
-import { Plus, ShoppingCart, Check, Trash2, Loader2, X } from "lucide-react";
+import { Plus, ShoppingCart, Check, Trash2, Loader2, X, Download, Printer } from "lucide-react";
 import { Button } from "@/Components/ui/button";
 import { Input } from "@/Components/ui/input";
 import { Label } from "@/Components/ui/label";
@@ -61,6 +61,36 @@ export default function Shopping() {
 
   const del = async (id, name) => { if (!confirm(`Delete "${name}"?`)) return; await db.entities.ShoppingItem.delete(id); d.reload(); };
 
+  const buildListDocument = () => {
+    const escapeHtml = (value) => String(value ?? "").replace(/[&<>"']/g, (char) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[char]);
+    const renderItems = (items, bought) => items.length
+      ? `<ul>${items.map((item) => `<li><span class="check">${bought ? "☑" : "☐"}</span><span class="details"><strong>${escapeHtml(item.name)}</strong><small>${escapeHtml(item.quantity || "No quantity")}${item.category ? ` · ${escapeHtml(item.category)}` : ""}</small></span><span class="price">${bought ? `Actual ${escapeHtml(RWF(item.actual_price))}` : `Est. ${escapeHtml(RWF(item.estimated_price))}`}</span></li>`).join("")}</ul>`
+      : `<p class="empty">No ${bought ? "purchased" : "pending"} items.</p>`;
+    const estimated = pending.reduce((sum, item) => sum + Number(item.estimated_price || 0), 0);
+    const boughtTotal = done.reduce((sum, item) => sum + Number(item.actual_price || 0), 0);
+    return `<!doctype html><html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width"><title>FamNest Shopping List</title><style>body{font:15px Arial,sans-serif;color:#222;max-width:760px;margin:36px auto;padding:0 22px}h1{margin:0 0 6px}.muted,.empty{color:#666}.summary{display:flex;gap:12px;margin:20px 0}.summary div{flex:1;padding:12px;border:1px solid #ddd;border-radius:8px}.summary strong{display:block;margin-top:7px}h2{margin-top:28px;border-bottom:1px solid #ddd;padding-bottom:8px}ul{list-style:none;margin:0;padding:0}li{display:flex;align-items:center;gap:12px;padding:12px 4px;border-bottom:1px solid #eee}.check{font-size:21px;color:#16865f}.details{flex:1}.details small{display:block;color:#666;margin-top:4px}.price{font-weight:600;white-space:nowrap}.empty{padding:12px 0}@media print{body{margin:0;max-width:none}}</style><h1>Shopping List</h1><div class="muted">FamNest · ${escapeHtml(new Date().toLocaleDateString("en-GB", { day: "2-digit", month: "long", year: "numeric" }))}</div><div class="summary"><div>Estimated to buy<strong>${escapeHtml(RWF(estimated))}</strong></div><div>Spent on purchased items<strong>${escapeHtml(RWF(boughtTotal))}</strong></div></div><h2>To Buy (${pending.length})</h2>${renderItems(pending, false)}<h2>Purchased (${done.length})</h2>${renderItems(done, true)}</html>`;
+  };
+
+  const downloadList = () => {
+    const url = URL.createObjectURL(new Blob([buildListDocument()], { type: "text/html;charset=utf-8" }));
+    const link = document.createElement("a");
+    link.href = url;
+    link.download = `FamNest-shopping-list-${currentMonth}.html`;
+    document.body.appendChild(link);
+    link.click();
+    link.remove();
+    window.setTimeout(() => URL.revokeObjectURL(url), 1000);
+  };
+
+  const printList = () => {
+    const printWindow = window.open("", "_blank", "width=800,height=900");
+    if (!printWindow) return;
+    printWindow.document.open();
+    printWindow.document.write(buildListDocument());
+    printWindow.document.close();
+    printWindow.addEventListener("load", () => printWindow.print(), { once: true });
+  };
+
   if (d.loading) return <div className="flex justify-center py-20"><Loader2 className="animate-spin text-emerald-600" /></div>;
 
   const pending = d.shoppingItems.filter((i) => !i.purchased);
@@ -79,7 +109,10 @@ export default function Shopping() {
           <h1 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Shopping List</h1>
           <p className="text-sm text-stone-400">Estimated to buy: {RWF(totalEst)} · Bought this month: {RWF(spentThisMonth)}</p>
         </div>
-        <button onClick={() => setOpen(true)} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold"><Plus size={18} /> Add Items</button>
+        <div className="flex flex-wrap gap-2">
+          {d.shoppingItems.length > 0 && <><button onClick={downloadList} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-stone-200 bg-white text-stone-700 hover:bg-stone-50 text-sm font-semibold dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"><Download size={16} /> Download List</button><button onClick={printList} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl border border-stone-200 bg-white text-stone-700 hover:bg-stone-50 text-sm font-semibold dark:border-stone-700 dark:bg-stone-900 dark:text-stone-200"><Printer size={16} /> Print / Save PDF</button></>}
+          <button onClick={() => setOpen(true)} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold"><Plus size={18} /> Add Items</button>
+        </div>
       </div>
 
       {d.shoppingItems.length === 0 ? (
