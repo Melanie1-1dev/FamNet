@@ -27,11 +27,6 @@
   50% { box-shadow: 0 26px 76px -32px rgba(83,126,93,.30); }
 }
 
-@keyframes homePhotoDrift {
-  from { background-position: center, 47% 48%; }
-  to { background-position: center, 54% 53%; }
-}
-
 @keyframes authPhotoDrift {
   from { background-position: 47% 48%; }
   to { background-position: 54% 53%; }
@@ -57,12 +52,20 @@
 .auth-card-motion button:active:not(:disabled) { transform: translateY(0) scale(.99); }
 .auth-icon-float { animation: authFloat 4s ease-in-out 1.2s infinite; }
 .auth-page a { transition: color 180ms ease, opacity 180ms ease; }
-.home-hero { background-size: 100% 100%, 108% 108%; animation: homePhotoDrift 28s ease-in-out infinite alternate; }
+.home-hero { background: radial-gradient(circle at 88% 12%, rgba(212,177,110,.3), transparent 29%), linear-gradient(135deg, #425443 0%, #27352e 58%, #574832 100%); }
 .home-logo-bob { animation: authFloat 5s ease-in-out infinite; }
+.home-photo-frame { transition: transform 450ms cubic-bezier(.2,.75,.25,1), box-shadow 450ms ease; }
+.home-photo-frame:hover { transform: translateY(-4px) rotate(1deg); box-shadow: 0 26px 46px -24px rgba(0,0,0,.5); }
+.home-action { transition: transform 200ms ease, box-shadow 200ms ease, background-color 200ms ease; }
+.home-action:hover { transform: translateY(-2px); box-shadow: 0 10px 24px -12px rgba(0,0,0,.42); }
+.stat-card-interactive { transition: transform 220ms ease, box-shadow 220ms ease, border-color 220ms ease; }
+.stat-card-interactive:hover { transform: translateY(-3px); border-color: rgba(16,185,129,.28); box-shadow: 0 14px 28px -20px rgba(36,74,50,.45); }
+.stat-card-interactive:focus-visible { outline: 3px solid rgba(16,185,129,.48); outline-offset: 3px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .auth-photo-reveal, .auth-float-heart, .auth-stagger, .auth-content-reveal, .auth-icon-float, .auth-card-motion, .home-hero, .home-logo-bob { animation: none !important; }
-  .auth-card-motion, .auth-card-motion input, .auth-card-motion button, .auth-page a { transition: none !important; }
+  .auth-photo-reveal, .auth-float-heart, .auth-stagger, .auth-content-reveal, .auth-icon-float, .auth-card-motion, .home-logo-bob { animation: none !important; }
+  .auth-card-motion, .auth-card-motion input, .auth-card-motion button, .auth-page a, .home-photo-frame, .home-action, .stat-card-interactive { transition: none !important; }
+  .home-photo-frame:hover, .home-action:hover, .stat-card-interactive:hover { transform: none !important; }
 }
 
 @layer base {

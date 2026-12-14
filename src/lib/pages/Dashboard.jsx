@@ -91,15 +91,20 @@ export default function Dashboard() {
 
   return (
     <div className="space-y-5 max-w-7xl mx-auto">
-      <section className="home-hero relative isolate flex min-h-[250px] items-end overflow-hidden rounded-[2rem] bg-cover bg-center px-6 py-7 shadow-lg shadow-amber-950/10 sm:min-h-[290px] sm:px-10 sm:py-9" style={{ backgroundImage: `linear-gradient(90deg, rgba(23,32,26,.82) 0%, rgba(33,34,27,.58) 48%, rgba(43,35,26,.12) 100%), url(${homepageImage})` }}>
-        <div className="home-logo-bob absolute right-5 top-5 rounded-full border border-white/40 bg-white/90 p-1.5 shadow-lg backdrop-blur sm:right-8 sm:top-8">
-          <img src={familyLogo} alt="" className="h-11 w-11 rounded-full object-cover sm:h-14 sm:w-14" />
-        </div>
-        <div className="relative max-w-2xl text-white">
-          <p className="mb-3 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/15 px-3 py-1.5 text-xs font-semibold tracking-wide text-amber-50 backdrop-blur"><span aria-hidden="true">♥</span> YOUR FAMILY, ALL IN ONE PLACE</p>
-          <h1 className="text-3xl font-bold leading-tight drop-shadow-sm sm:text-4xl lg:text-5xl">A home for all the little things that matter.</h1>
+      <section className="home-hero relative grid overflow-hidden rounded-[2rem] px-5 py-6 shadow-lg shadow-amber-950/10 sm:px-8 sm:py-8 lg:grid-cols-[minmax(0,1fr)_300px] lg:items-center lg:gap-6">
+        <div className="relative z-10 py-2 text-white sm:py-4">
+          <div className="home-logo-bob mb-5 inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-3 py-1.5 backdrop-blur"><img src={familyLogo} alt="" className="h-8 w-8 rounded-full bg-white object-cover" /><span className="text-xs font-semibold tracking-wide">FAMNEST FAMILY HUB</span></div>
+          <p className="mb-3 text-xs font-semibold tracking-[0.2em] text-amber-100"><span aria-hidden="true">♥</span> YOUR FAMILY, ALL IN ONE PLACE</p>
+          <h1 className="max-w-2xl text-3xl font-bold leading-tight sm:text-4xl lg:text-[2.7rem]">A home for all the little things that matter.</h1>
           <p className="mt-3 max-w-xl text-sm leading-6 text-white/85 sm:text-base">Welcome to {family?.name || "your family"}. Make room for shared plans, small wins, and the moments that bring you closer.</p>
-          <p className="mt-4 text-sm font-medium text-amber-100">Together is our favorite place.</p>
+          <p className="mt-3 text-sm font-medium text-amber-100">Together is our favorite place.</p>
+          <div className="mt-5 flex flex-wrap gap-2">
+            <Link to="/family" className="home-action inline-flex items-center gap-2 rounded-xl bg-white px-4 py-2.5 text-sm font-semibold text-emerald-900 shadow-md">Meet the family <ArrowRight size={16} /></Link>
+            <Link to="/requests?new=request" className="home-action inline-flex items-center gap-2 rounded-xl border border-white/35 bg-white/10 px-4 py-2.5 text-sm font-semibold text-white backdrop-blur">Share a family need <ArrowRight size={16} /></Link>
+          </div>
+        </div>
+        <div className="home-photo-frame group relative mx-auto mt-5 aspect-[3/4] w-52 overflow-hidden rounded-[1.5rem] border border-white/60 bg-[#e7dfd2] p-1.5 shadow-xl shadow-black/20 sm:w-60 lg:mx-0 lg:mt-0 lg:w-full">
+          <img src={homepageImage} alt="Family memories together" className="h-full w-full rounded-[1.1rem] object-contain transition-transform duration-700 ease-out group-hover:scale-[1.035]" />
         </div>
       </section>
 
@@ -117,11 +122,11 @@ export default function Dashboard() {
 
       {/* Family overview */}
       <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
-        <StatCard label="Family Members" value={members.length} icon={Users} />
-        <StatCard label="Pending Requirements" value={pendingReqs.length} icon={ClipboardList} tone="balance" />
-        <StatCard label="Tasks Due Today" value={tasksToday.length} icon={CheckSquare} tone="expense" />
-        <StatCard label="Upcoming Events" value={upcomingEvents.length} icon={Calendar} tone="savings" />
-        <StatCard label="Pending Requests" value={pendingRequests.length} icon={MessageSquare} tone="balance" />
+        <StatCard label="Family Members" value={members.length} icon={Users} to="/family" />
+        <StatCard label="Pending Requirements" value={pendingReqs.length} icon={ClipboardList} tone="balance" to="/requirements" />
+        <StatCard label="Tasks Due Today" value={tasksToday.length} icon={CheckSquare} tone="expense" to="/tasks" />
+        <StatCard label="Upcoming Events" value={upcomingEvents.length} icon={Calendar} tone="savings" to="/calendar" />
+        <StatCard label="Pending Requests" value={pendingRequests.length} icon={MessageSquare} tone="balance" to="/requests" />
       </div>
 
       {/* Financial overview */}
