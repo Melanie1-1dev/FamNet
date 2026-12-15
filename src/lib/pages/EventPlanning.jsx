@@ -93,11 +93,11 @@ export default function EventPlanning() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-5">
-      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-fuchsia-600 via-rose-500 to-orange-400 p-6 text-white shadow-lg sm:p-8">
-        <div className="absolute -right-8 -top-10 opacity-15"><PartyPopper size={220} strokeWidth={1} /></div>
-        <div className="relative max-w-2xl">
+      <div className="party-hero relative overflow-hidden rounded-3xl bg-gradient-to-br from-fuchsia-600 via-rose-500 to-orange-400 p-6 text-white shadow-lg sm:p-8">
+        <div className="party-confetti absolute -right-8 -top-10 opacity-15"><PartyPopper size={220} strokeWidth={1} /></div>
+        <div className="party-hero-content relative max-w-2xl">
           <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/20 px-3 py-1 text-xs font-semibold tracking-wide"><Sparkles size={14} /> PARTY & CEREMONY PLANNER</div>
-          <h1 className="text-2xl font-bold sm:text-3xl">Plan your celebration</h1>
+          <h1 className="party-title text-2xl font-bold sm:text-3xl">Plan your celebration</h1>
           <p className="mt-2 text-sm text-white/90 sm:text-base">A flexible party agenda for every idea, item, person, and task. Add a cost when you know it, or leave it blank.</p>
         </div>
       </div>
@@ -106,7 +106,7 @@ export default function EventPlanning() {
           <h2 className="text-xl font-bold text-stone-800 dark:text-stone-100">Your party drafts</h2>
           <p className="mt-1 text-sm text-stone-500">Start with a blank page and build the plan as ideas come up.</p>
         </div>
-        <button onClick={() => setPlanOpen(true)} className="flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"><Plus size={17} /> Start a draft</button>
+        <button onClick={() => setPlanOpen(true)} className="party-action flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"><Plus size={17} /> Start a draft</button>
       </div>
 
       <div className="grid gap-3 sm:grid-cols-2">
@@ -116,13 +116,13 @@ export default function EventPlanning() {
 
       {plans.length === 0 ? <SectionCard><EmptyState icon={ClipboardList} title="No event drafts yet" subtitle="Start with the event name and date, then add each item you might need." /></SectionCard> : (
         <div className="space-y-4">
-          {plans.map((plan) => {
+          {plans.map((plan, planIndex) => {
             const items = plan.items || [];
             const estimate = items.reduce((sum, item) => sum + (item.estimated_cost == null ? 0 : Number(item.estimated_cost || 0)), 0);
             const unpricedCount = items.filter((item) => item.estimated_cost == null).length;
             const remaining = Number(plan.budget_limit || 0) - estimate;
             return (
-              <SectionCard key={plan.id}>
+              <SectionCard key={plan.id} className="party-plan-card" data-stagger={Math.min(planIndex, 5)}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
                     <div className="flex flex-wrap items-center gap-2"><h2 className="text-lg font-semibold text-stone-800 dark:text-stone-100">{plan.title}</h2><Badge className="bg-rose-100 text-rose-700">{plan.occasion || "Celebration"}</Badge><Badge className="bg-amber-100 text-amber-800">Draft</Badge></div>
@@ -137,9 +137,9 @@ export default function EventPlanning() {
                 {plan.notes && <p className="mt-3 whitespace-pre-wrap rounded-xl bg-amber-50/70 p-3 text-sm text-stone-600 dark:bg-stone-800 dark:text-stone-300">{plan.notes}</p>}
 
                 <div className="mt-4 overflow-x-auto">
-                  {items.length ? <table className="w-full min-w-[500px] text-left text-sm">
-                    <thead><tr className="border-b text-xs text-stone-400"><th className="py-2">Item / task / idea</th><th>Group</th><th>Details</th><th className="text-right">Estimated cost</th><th /></tr></thead>
-                    <tbody>{items.map((item) => <tr key={item.id} className="border-b border-stone-100 dark:border-stone-800"><td className="py-3 font-medium">{item.name}</td><td className="text-stone-500">{item.category}</td><td className="whitespace-pre-wrap text-stone-500">{item.quantity || "—"}</td><td className="text-right font-medium">{item.estimated_cost == null ? <span className="text-xs font-normal text-stone-400">No cost added</span> : money(item.estimated_cost)}</td><td className="text-right"><button onClick={() => removeItem(plan, item.id)} title={`Remove ${item.name}`} className="p-1 text-stone-400 hover:text-rose-600"><Trash2 size={15} /></button></td></tr>)}</tbody>
+                  {items.length ? <table className="w-full min-w-[430px] text-left text-sm">
+                    <thead><tr className="border-b text-xs text-stone-400"><th className="py-2">Item / task / idea</th><th>Quantity / notes</th><th className="text-right">Estimated cost</th><th /></tr></thead>
+                    <tbody>{items.map((item) => <tr key={item.id} className="border-b border-stone-100 dark:border-stone-800"><td className="py-3 font-medium">{item.name}</td><td className="whitespace-pre-wrap text-stone-500">{item.quantity || "—"}</td><td className="text-right font-medium">{item.estimated_cost == null ? <span className="text-xs font-normal text-stone-400">No cost added</span> : money(item.estimated_cost)}</td><td className="text-right"><button onClick={() => removeItem(plan, item.id)} title={`Remove ${item.name}`} className="p-1 text-stone-400 hover:text-rose-600"><Trash2 size={15} /></button></td></tr>)}</tbody>
                   </table> : <p className="rounded-xl border border-dashed border-stone-300 p-5 text-center text-sm text-stone-500">Your budget page is ready. Add your first item or cost idea.</p>}
                 </div>
 
@@ -147,7 +147,7 @@ export default function EventPlanning() {
                   <button onClick={() => startAddingItems(plan)} className="flex items-center gap-1.5 rounded-lg border border-emerald-200 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50"><Plus size={16} /> Add items</button>
                   <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm"><span className="text-stone-500">Estimated total: <b className="text-stone-800 dark:text-stone-100">{money(estimate)}</b></span>{unpricedCount > 0 && <span className="text-stone-400">{unpricedCount} item{unpricedCount === 1 ? "" : "s"} without a cost</span>}{Number(plan.budget_limit) > 0 && <span className={remaining < 0 ? "text-rose-600" : "text-stone-500"}>Budget limit: {money(plan.budget_limit)} · {remaining < 0 ? `over by ${money(-remaining)}` : `${money(remaining)} left`}</span>}</div>
                 </div>
-                {itemPlanId === plan.id && <div className="mt-4 space-y-3 rounded-2xl border border-emerald-100 bg-emerald-50/60 p-3 dark:border-emerald-900 dark:bg-emerald-950/20 sm:p-4">
+                {itemPlanId === plan.id && <div className="party-item-editor mt-4 space-y-3 rounded-2xl border border-emerald-100 bg-emerald-50/60 p-3 dark:border-emerald-900 dark:bg-emerald-950/20 sm:p-4">
                   <div><h3 className="font-semibold text-stone-800 dark:text-stone-100">Add items to your party list</h3><p className="text-xs text-stone-500">Enter as many lines as you need. Cost is optional.</p></div>
                   {itemRows.map((row, index) => <div key={row.key} className="grid animate-[partyRowIn_220ms_ease-out] grid-cols-1 gap-2 rounded-xl border border-stone-200 bg-white p-3 dark:border-stone-700 dark:bg-stone-900 sm:grid-cols-[1.4fr_1fr_1fr_auto] sm:items-end">
                     <label className="block text-xs font-medium text-stone-500">Item or task<input autoFocus={index === 0} value={row.name} onChange={(event) => updateItemRow(row.key, "name", event.target.value)} placeholder="Cake, chairs, invitations…" className="mt-1 w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm text-stone-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100" /></label>

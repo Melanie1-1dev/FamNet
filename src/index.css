@@ -64,7 +64,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .auth-photo-reveal, .auth-float-heart, .auth-stagger, .auth-content-reveal, .auth-icon-float, .auth-card-motion, .home-logo-bob { animation: none !important; }
-  .auth-card-motion, .auth-card-motion input, .auth-card-motion button, .auth-page a, .home-photo-frame, .home-action, .stat-card-interactive { transition: none !important; }
+  .auth-card-motion, .auth-card-motion input, .auth-card-motion button, .auth-page a, .home-photo-frame, .home-action, .stat-card-interactive, .party-action, .party-plan-card, .party-item-editor input, .party-hero { transition: none !important; }
   .home-photo-frame:hover, .home-action:hover, .stat-card-interactive:hover { transform: none !important; }
 }
 
@@ -152,6 +152,31 @@
   from { opacity: 0; transform: translateY(-8px) scale(0.99); }
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
+
+.party-hero { animation: partyEnter 650ms cubic-bezier(.2,.75,.25,1) both; transition: transform 300ms ease, box-shadow 300ms ease; }
+.party-hero:hover { transform: translateY(-2px); box-shadow: 0 24px 50px -30px rgba(190, 24, 93, .65); }
+.party-confetti { animation: partyFloat 5s ease-in-out infinite; transition: transform 450ms ease, opacity 450ms ease; }
+.party-hero:hover .party-confetti { transform: rotate(-10deg) scale(1.08); opacity: .25; }
+.party-hero-content { animation: partyContentIn 700ms 100ms both; }
+.party-title { transition: letter-spacing 250ms ease, text-shadow 250ms ease; }
+.party-hero:hover .party-title { letter-spacing: .02em; text-shadow: 0 4px 22px rgba(255,255,255,.35); }
+.party-action { transition: transform 180ms ease, box-shadow 180ms ease, background-color 180ms ease; }
+.party-action:hover { transform: translateY(-2px) scale(1.02); box-shadow: 0 8px 20px rgba(5,150,105,.2); }
+.party-action:active { transform: scale(.97); }
+.party-plan-card { animation: partyCardIn 500ms cubic-bezier(.2,.7,.25,1) both; transition: transform 250ms ease, box-shadow 250ms ease, border-color 250ms ease; }
+.party-plan-card[data-stagger="1"] { animation-delay: 60ms; }
+.party-plan-card[data-stagger="2"] { animation-delay: 120ms; }
+.party-plan-card[data-stagger="3"] { animation-delay: 180ms; }
+.party-plan-card[data-stagger="4"] { animation-delay: 240ms; }
+.party-plan-card[data-stagger="5"] { animation-delay: 300ms; }
+.party-plan-card:hover { transform: translateY(-3px); box-shadow: 0 16px 35px -28px rgba(41,37,36,.45); border-color: rgba(244,63,94,.3); }
+.party-item-editor input { transition: border-color 180ms ease, box-shadow 180ms ease, transform 180ms ease; }
+.party-item-editor input:focus { transform: translateY(-1px); }
+
+@keyframes partyEnter { from { opacity: 0; transform: translateY(14px) scale(.99); } to { opacity: 1; transform: translateY(0) scale(1); } }
+@keyframes partyContentIn { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: translateX(0); } }
+@keyframes partyCardIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
+@keyframes partyFloat { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(8px) rotate(4deg); } }
 
 @layer base {
   * {

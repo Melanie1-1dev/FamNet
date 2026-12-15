@@ -21,9 +21,9 @@ export function StatCard({ label, value, sub, icon: Icon, tone = "default", to }
   return to ? <Link to={to} className={cardClass}>{content}</Link> : <div className={cardClass}>{content}</div>;
 }
 
-export function SectionCard({ title, action, children, className = "" }) {
+export function SectionCard({ title, action, children, className = "", ...props }) {
   return (
-    <div className={`rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-4 lg:p-5 ${className}`}>
+    <div {...props} className={`rounded-2xl border border-stone-200 dark:border-stone-800 bg-white dark:bg-stone-900 p-4 lg:p-5 ${className}`}>
       {(title || action) && (
         <div className="flex items-center justify-between mb-4">
           {title && <h3 className="font-semibold text-stone-800 dark:text-stone-100">{title}</h3>}
