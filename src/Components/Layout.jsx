@@ -16,6 +16,7 @@ const NAV = [
   { to: "/requirements", label: "Requirements", icon: ClipboardList },
   { to: "/tasks", label: "Tasks", icon: CheckSquare },
   { to: "/calendar", label: "Calendar", icon: Calendar },
+  { to: "/event-planning", label: "Event Budget Drafts", icon: ClipboardList },
   { to: "/finance", label: "Finance", icon: Wallet },
   { to: "/shopping", label: "Shopping", icon: ShoppingCart },
   { to: "/goals", label: "Goals", icon: Target },

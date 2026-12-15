@@ -13,6 +13,7 @@ import Family from '@/lib/pages/Family';
 import Requirements from '@/lib/pages/Requirements';
 import Tasks from '@/lib/pages/Tasks';
 import CalendarPage from '@/lib/pages/Calendar';
+import EventPlanning from '@/lib/pages/EventPlanning';
 import FinanceOverview from '@/lib/pages/finance/FinanceOverview';
 import Income from '@/lib/pages/finance/Income';
 import Expenses from '@/lib/pages/finance/Expenses';
@@ -48,6 +49,7 @@ const AuthenticatedApp = () => {
           <Route path="/requirements" element={<Requirements />} />
           <Route path="/tasks" element={<Tasks />} />
           <Route path="/calendar" element={<CalendarPage />} />
+          <Route path="/event-planning" element={<EventPlanning />} />
           <Route path="/finance" element={<FinanceOverview />} />
           <Route path="/finance/income" element={<Income />} />
           <Route path="/finance/expenses" element={<Expenses />} />

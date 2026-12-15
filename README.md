@@ -9,6 +9,18 @@ npm install
 npm run dev
 ```
 
+## Static hosting preview
+
+The frontend can be deployed to Vercel as a Vite single-page app. The root `vercel.json` keeps routes such as `/login` and `/reports/monthly` working when opened directly. Use:
+
+- Build command: `npm run build`
+- Output directory: `dist`
+- Environment variables: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`, and `VITE_GOOGLE_CLIENT_ID` (only public client values)
+
+After deployment, add the deployed origin to the Google OAuth client's authorized JavaScript origins and to Supabase Auth's allowed site/redirect URLs. Do not add a Supabase secret/service-role key or database connection string to Vercel's `VITE_` variables.
+
+This deployment is currently suitable only for a private preview. Before real families use it, move all family records to Supabase with role-based RLS and invite/join flows, and secure or retire the unauthenticated appointments API. Today most user and family data lives in each browser's localStorage, so hosting alone will not sync it to another person's device. Do not enter sensitive real family data until those items are complete.
+
 Appointment API development (no PostgreSQL or Resend credentials required): in a second terminal run `npm run api:dev`. It defaults to an in-memory repository and logs appointment email intent through a mock provider. A mock result explicitly reports `delivered: false`; it never sends or claims a real email. The memory repository resets when the API process stops. Appointments still save to the browser calendar if the API is not running.
 
 ## Appointment API and deployment setup
