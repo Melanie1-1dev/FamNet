@@ -4,10 +4,11 @@ import { useFamily } from "@/lib/FamilyContext";
 import FormModal from "@/Components/FormModal";
 import { Badge, EmptyState, SectionCard } from "@/Components/uiBits";
 import { RWF, formatDate } from "@/lib/famNestUtils";
-import { CalendarDays, ClipboardList, Plus, Trash2, Loader2, Pencil } from "lucide-react";
+import { CalendarDays, ClipboardList, Plus, Trash2, Loader2, Pencil, PartyPopper, Sparkles, Check, X } from "lucide-react";
 
 const PLAN_FIELDS = [
-  { name: "title", label: "What are you planning?", placeholder: "e.g. Aline's birthday party", required: true },
+  { name: "title", label: "Party or ceremony name", placeholder: "e.g. Aline's birthday party", required: true },
+  { name: "occasion", label: "Celebration type", type: "select", options: ["Birthday party", "Wedding", "Graduation", "Family ceremony", "Family gathering", "Other"] },
   { name: "date", label: "Date", type: "date", required: true },
   { name: "venue", label: "Place or venue" },
   { name: "guest_count", label: "Expected guests", type: "number" },
@@ -15,14 +16,8 @@ const PLAN_FIELDS = [
   { name: "notes", label: "Notes", type: "textarea", placeholder: "Ideas, reminders, or things to discuss" },
 ];
 
-const ITEM_FIELDS = [
-  { name: "name", label: "What do you need?", placeholder: "e.g. Cake", required: true },
-  { name: "quantity", label: "Quantity or details", placeholder: "e.g. 2 cakes" },
-  { name: "category", label: "Group", type: "select", options: ["Food", "Drinks", "Venue", "Decoration", "Clothing", "Transport", "Music", "Gifts", "Other"], required: true },
-  { name: "estimated_cost", label: "Estimated cost (RWF)", type: "number", required: true },
-];
-
 const money = (value) => RWF(Number(value || 0));
+const newItemRow = () => ({ key: crypto.randomUUID(), name: "", quantity: "", estimated_cost: "" });
 
 export default function EventPlanning() {
   const { familyId } = useFamily();
@@ -30,7 +25,8 @@ export default function EventPlanning() {
   const [loading, setLoading] = useState(true);
   const [planOpen, setPlanOpen] = useState(false);
   const [editingPlan, setEditingPlan] = useState(null);
-  const [itemPlan, setItemPlan] = useState(null);
+  const [itemPlanId, setItemPlanId] = useState(null);
+  const [itemRows, setItemRows] = useState([]);
 
   const reload = useCallback(async () => {
     if (!familyId) return;
@@ -43,7 +39,7 @@ export default function EventPlanning() {
 
   const savePlan = async (values) => {
     const planData = {
-      title: values.title.trim(), date: values.date, venue: values.venue || "",
+      title: values.title.trim(), occasion: values.occasion || "Other", date: values.date, venue: values.venue || "",
       guest_count: Number(values.guest_count || 0), budget_limit: Number(values.budget_limit || 0),
       notes: values.notes || "",
     };
@@ -54,15 +50,27 @@ export default function EventPlanning() {
     await reload();
   };
 
-  const addItem = async (values) => {
-    const plan = itemPlan;
+  const startAddingItems = (plan) => {
+    setItemPlanId(plan.id);
+    setItemRows([newItemRow()]);
+  };
+
+  const updateItemRow = (key, field, value) => {
+    setItemRows((rows) => rows.map((row) => row.key === key ? { ...row, [field]: value } : row));
+  };
+
+  const saveItems = async () => {
+    const plan = plans.find((entry) => entry.id === itemPlanId);
     if (!plan) return;
-    const items = [...(plan.items || []), {
-      id: crypto.randomUUID(), name: values.name.trim(), quantity: values.quantity || "",
-      category: values.category, estimated_cost: Number(values.estimated_cost || 0),
-    }];
+    const filled = itemRows.filter((row) => row.name.trim()).map((row) => ({
+      id: crypto.randomUUID(), name: row.name.trim(), quantity: row.quantity.trim(),
+      estimated_cost: row.estimated_cost === "" ? null : Number(row.estimated_cost),
+    }));
+    if (!filled.length) return;
+    const items = [...(plan.items || []), ...filled];
     await db.entities.EventPlan.update(plan.id, { items });
-    setItemPlan(null);
+    setItemPlanId(null);
+    setItemRows([]);
     await reload();
   };
 
@@ -85,10 +93,18 @@ export default function EventPlanning() {
 
   return (
     <div className="max-w-5xl mx-auto space-y-5">
+      <div className="relative overflow-hidden rounded-3xl bg-gradient-to-br from-fuchsia-600 via-rose-500 to-orange-400 p-6 text-white shadow-lg sm:p-8">
+        <div className="absolute -right-8 -top-10 opacity-15"><PartyPopper size={220} strokeWidth={1} /></div>
+        <div className="relative max-w-2xl">
+          <div className="mb-3 inline-flex items-center gap-2 rounded-full bg-white/20 px-3 py-1 text-xs font-semibold tracking-wide"><Sparkles size={14} /> PARTY & CEREMONY PLANNER</div>
+          <h1 className="text-2xl font-bold sm:text-3xl">Plan your celebration</h1>
+          <p className="mt-2 text-sm text-white/90 sm:text-base">A flexible party agenda for every idea, item, person, and task. Add a cost when you know it, or leave it blank.</p>
+        </div>
+      </div>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
-          <h1 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Event budget drafts</h1>
-          <p className="mt-1 text-sm text-stone-500">Plan a celebration on paper first: write down what you may need and estimate the costs.</p>
+          <h2 className="text-xl font-bold text-stone-800 dark:text-stone-100">Your party drafts</h2>
+          <p className="mt-1 text-sm text-stone-500">Start with a blank page and build the plan as ideas come up.</p>
         </div>
         <button onClick={() => setPlanOpen(true)} className="flex items-center gap-2 rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white hover:bg-emerald-700"><Plus size={17} /> Start a draft</button>
       </div>
@@ -102,13 +118,14 @@ export default function EventPlanning() {
         <div className="space-y-4">
           {plans.map((plan) => {
             const items = plan.items || [];
-            const estimate = items.reduce((sum, item) => sum + Number(item.estimated_cost || 0), 0);
+            const estimate = items.reduce((sum, item) => sum + (item.estimated_cost == null ? 0 : Number(item.estimated_cost || 0)), 0);
+            const unpricedCount = items.filter((item) => item.estimated_cost == null).length;
             const remaining = Number(plan.budget_limit || 0) - estimate;
             return (
               <SectionCard key={plan.id}>
                 <div className="flex flex-wrap items-start justify-between gap-3">
                   <div>
-                    <div className="flex flex-wrap items-center gap-2"><h2 className="text-lg font-semibold text-stone-800 dark:text-stone-100">{plan.title}</h2><Badge className="bg-amber-100 text-amber-800">Draft</Badge></div>
+                    <div className="flex flex-wrap items-center gap-2"><h2 className="text-lg font-semibold text-stone-800 dark:text-stone-100">{plan.title}</h2><Badge className="bg-rose-100 text-rose-700">{plan.occasion || "Celebration"}</Badge><Badge className="bg-amber-100 text-amber-800">Draft</Badge></div>
                     <div className="mt-1 text-sm text-stone-500">{plan.date ? formatDate(plan.date) : "Date not set"}{plan.venue ? ` · ${plan.venue}` : ""}{plan.guest_count ? ` · ${plan.guest_count} guests` : ""}</div>
                   </div>
                   <div className="flex gap-1">
@@ -121,15 +138,28 @@ export default function EventPlanning() {
 
                 <div className="mt-4 overflow-x-auto">
                   {items.length ? <table className="w-full min-w-[500px] text-left text-sm">
-                    <thead><tr className="border-b text-xs text-stone-400"><th className="py-2">Item / idea</th><th>Group</th><th>Quantity / details</th><th className="text-right">Estimated cost</th><th /></tr></thead>
-                    <tbody>{items.map((item) => <tr key={item.id} className="border-b border-stone-100 dark:border-stone-800"><td className="py-3 font-medium">{item.name}</td><td className="text-stone-500">{item.category}</td><td className="text-stone-500">{item.quantity || "—"}</td><td className="text-right font-medium">{money(item.estimated_cost)}</td><td className="text-right"><button onClick={() => removeItem(plan, item.id)} title={`Remove ${item.name}`} className="p-1 text-stone-400 hover:text-rose-600"><Trash2 size={15} /></button></td></tr>)}</tbody>
+                    <thead><tr className="border-b text-xs text-stone-400"><th className="py-2">Item / task / idea</th><th>Group</th><th>Details</th><th className="text-right">Estimated cost</th><th /></tr></thead>
+                    <tbody>{items.map((item) => <tr key={item.id} className="border-b border-stone-100 dark:border-stone-800"><td className="py-3 font-medium">{item.name}</td><td className="text-stone-500">{item.category}</td><td className="whitespace-pre-wrap text-stone-500">{item.quantity || "—"}</td><td className="text-right font-medium">{item.estimated_cost == null ? <span className="text-xs font-normal text-stone-400">No cost added</span> : money(item.estimated_cost)}</td><td className="text-right"><button onClick={() => removeItem(plan, item.id)} title={`Remove ${item.name}`} className="p-1 text-stone-400 hover:text-rose-600"><Trash2 size={15} /></button></td></tr>)}</tbody>
                   </table> : <p className="rounded-xl border border-dashed border-stone-300 p-5 text-center text-sm text-stone-500">Your budget page is ready. Add your first item or cost idea.</p>}
                 </div>
 
                 <div className="mt-4 flex flex-wrap items-center justify-between gap-3 border-t border-stone-100 pt-4 dark:border-stone-800">
-                  <button onClick={() => setItemPlan(plan)} className="flex items-center gap-1.5 rounded-lg border border-emerald-200 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50"><Plus size={16} /> Add budget line</button>
-                  <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm"><span className="text-stone-500">Estimated total: <b className="text-stone-800 dark:text-stone-100">{money(estimate)}</b></span>{Number(plan.budget_limit) > 0 && <span className={remaining < 0 ? "text-rose-600" : "text-stone-500"}>Budget limit: {money(plan.budget_limit)} · {remaining < 0 ? `over by ${money(-remaining)}` : `${money(remaining)} left`}</span>}</div>
+                  <button onClick={() => startAddingItems(plan)} className="flex items-center gap-1.5 rounded-lg border border-emerald-200 px-3 py-2 text-sm font-medium text-emerald-700 hover:bg-emerald-50"><Plus size={16} /> Add items</button>
+                  <div className="flex flex-wrap items-center gap-x-5 gap-y-1 text-sm"><span className="text-stone-500">Estimated total: <b className="text-stone-800 dark:text-stone-100">{money(estimate)}</b></span>{unpricedCount > 0 && <span className="text-stone-400">{unpricedCount} item{unpricedCount === 1 ? "" : "s"} without a cost</span>}{Number(plan.budget_limit) > 0 && <span className={remaining < 0 ? "text-rose-600" : "text-stone-500"}>Budget limit: {money(plan.budget_limit)} · {remaining < 0 ? `over by ${money(-remaining)}` : `${money(remaining)} left`}</span>}</div>
                 </div>
+                {itemPlanId === plan.id && <div className="mt-4 space-y-3 rounded-2xl border border-emerald-100 bg-emerald-50/60 p-3 dark:border-emerald-900 dark:bg-emerald-950/20 sm:p-4">
+                  <div><h3 className="font-semibold text-stone-800 dark:text-stone-100">Add items to your party list</h3><p className="text-xs text-stone-500">Enter as many lines as you need. Cost is optional.</p></div>
+                  {itemRows.map((row, index) => <div key={row.key} className="grid animate-[partyRowIn_220ms_ease-out] grid-cols-1 gap-2 rounded-xl border border-stone-200 bg-white p-3 dark:border-stone-700 dark:bg-stone-900 sm:grid-cols-[1.4fr_1fr_1fr_auto] sm:items-end">
+                    <label className="block text-xs font-medium text-stone-500">Item or task<input autoFocus={index === 0} value={row.name} onChange={(event) => updateItemRow(row.key, "name", event.target.value)} placeholder="Cake, chairs, invitations…" className="mt-1 w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm text-stone-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100" /></label>
+                    <label className="block text-xs font-medium text-stone-500">Quantity / details<input value={row.quantity} onChange={(event) => updateItemRow(row.key, "quantity", event.target.value)} placeholder="e.g. 30 chairs" className="mt-1 w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm text-stone-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100" /></label>
+                    <label className="block text-xs font-medium text-stone-500">Estimated cost (RWF)<input type="number" min="0" value={row.estimated_cost} onChange={(event) => updateItemRow(row.key, "estimated_cost", event.target.value)} placeholder="Optional" className="mt-1 w-full rounded-lg border border-stone-200 bg-white px-3 py-2 text-sm text-stone-800 outline-none transition focus:border-emerald-500 focus:ring-2 focus:ring-emerald-100 dark:border-stone-700 dark:bg-stone-950 dark:text-stone-100" /></label>
+                    <button type="button" onClick={() => setItemRows((rows) => rows.length === 1 ? [newItemRow()] : rows.filter((entry) => entry.key !== row.key))} title="Remove this line" className="flex h-9 items-center justify-center rounded-lg px-2 text-stone-400 transition hover:bg-rose-50 hover:text-rose-600"><X size={17} /></button>
+                  </div>)}
+                  <div className="flex flex-wrap justify-between gap-2">
+                    <button onClick={() => setItemRows((rows) => [...rows, newItemRow()])} className="flex items-center gap-1.5 rounded-lg px-3 py-2 text-sm font-medium text-emerald-700 transition hover:bg-emerald-100 dark:text-emerald-300 dark:hover:bg-emerald-900/40"><Plus size={16} /> Add another line</button>
+                    <div className="flex gap-2"><button onClick={() => { setItemPlanId(null); setItemRows([]); }} className="rounded-lg px-3 py-2 text-sm text-stone-500 transition hover:bg-stone-100 dark:hover:bg-stone-800">Cancel</button><button onClick={saveItems} className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-2 text-sm font-semibold text-white transition hover:bg-emerald-700"><Check size={16} /> Save items</button></div>
+                  </div>
+                </div>}
               </SectionCard>
             );
           })}
@@ -137,8 +167,7 @@ export default function EventPlanning() {
       )}
 
       <p className="text-xs text-stone-400">These are planning estimates only. They do not count as expenses or appear in finance reports unless an actual expense is recorded separately.</p>
-      <FormModal open={planOpen} onClose={() => { setPlanOpen(false); setEditingPlan(null); }} title={editingPlan ? "Edit event budget draft" : "Start an event budget draft"} fields={PLAN_FIELDS} onSubmit={savePlan} initial={editingPlan || { date: new Date().toISOString().slice(0, 10) }} />
-      <FormModal open={Boolean(itemPlan)} onClose={() => setItemPlan(null)} title={`Add a budget line${itemPlan ? ` · ${itemPlan.title}` : ""}`} fields={ITEM_FIELDS} onSubmit={addItem} initial={{ category: "Other", estimated_cost: 0 }} />
+      <FormModal open={planOpen} onClose={() => { setPlanOpen(false); setEditingPlan(null); }} title={editingPlan ? "Edit party draft" : "Start a party or ceremony draft"} fields={PLAN_FIELDS} onSubmit={savePlan} initial={editingPlan || { date: new Date().toISOString().slice(0, 10), occasion: "Birthday party" }} />
     </div>
   );
 }
