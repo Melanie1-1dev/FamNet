@@ -63,7 +63,7 @@
 .stat-card-interactive:focus-visible { outline: 3px solid rgba(16,185,129,.48); outline-offset: 3px; }
 
 @media (prefers-reduced-motion: reduce) {
-  .auth-photo-reveal, .auth-float-heart, .auth-stagger, .auth-content-reveal, .auth-icon-float, .auth-card-motion, .home-logo-bob { animation: none !important; }
+  .auth-photo-reveal, .auth-float-heart, .auth-stagger, .auth-content-reveal, .auth-icon-float, .auth-card-motion, .home-logo-bob, .party-hero, .party-hero-content, .party-confetti, .party-plan-card, .party-item-editor > div { animation: none !important; }
   .auth-card-motion, .auth-card-motion input, .auth-card-motion button, .auth-page a, .home-photo-frame, .home-action, .stat-card-interactive, .party-action, .party-plan-card, .party-item-editor input, .party-hero { transition: none !important; }
   .home-photo-frame:hover, .home-action:hover, .stat-card-interactive:hover { transform: none !important; }
 }
@@ -153,10 +153,13 @@
   to { opacity: 1; transform: translateY(0) scale(1); }
 }
 
-.party-hero { animation: partyEnter 650ms cubic-bezier(.2,.75,.25,1) both; transition: transform 300ms ease, box-shadow 300ms ease; }
-.party-hero:hover { transform: translateY(-2px); box-shadow: 0 24px 50px -30px rgba(190, 24, 93, .65); }
-.party-confetti { animation: partyFloat 5s ease-in-out infinite; transition: transform 450ms ease, opacity 450ms ease; }
-.party-hero:hover .party-confetti { transform: rotate(-10deg) scale(1.08); opacity: .25; }
+.party-hero { isolation: isolate; background-image: linear-gradient(115deg, #c026d3, #ec4899, #f43f5e, #fb923c, #c026d3); background-size: 280% 280%; animation: partyGradientShift 20s ease-in-out infinite, partyEnter 650ms cubic-bezier(.2,.75,.25,1) both; transition: box-shadow 300ms ease, filter 300ms ease; }
+.party-hero::before, .party-hero::after { content: ""; position: absolute; z-index: -1; width: 19rem; height: 19rem; border-radius: 9999px; filter: blur(3px); pointer-events: none; }
+.party-hero::before { top: -12rem; left: 34%; background: radial-gradient(circle, rgba(255,255,255,.28), rgba(255,255,255,0) 70%); animation: partyGlowDrift 13s ease-in-out infinite alternate; }
+.party-hero::after { right: 7%; bottom: -15rem; background: radial-gradient(circle, rgba(255,239,183,.32), rgba(255,255,255,0) 70%); animation: partyGlowDrift 16s ease-in-out infinite alternate-reverse; }
+.party-hero:hover { filter: saturate(1.08); box-shadow: 0 24px 50px -30px rgba(190, 24, 93, .65); }
+.party-confetti { animation: partyFloat 5s ease-in-out infinite; transition: opacity 450ms ease, filter 450ms ease; }
+.party-hero:hover .party-confetti { filter: drop-shadow(0 0 14px rgba(255,255,255,.24)); opacity: .28; }
 .party-hero-content { animation: partyContentIn 700ms 100ms both; }
 .party-title { transition: letter-spacing 250ms ease, text-shadow 250ms ease; }
 .party-hero:hover .party-title { letter-spacing: .02em; text-shadow: 0 4px 22px rgba(255,255,255,.35); }
@@ -177,6 +180,8 @@
 @keyframes partyContentIn { from { opacity: 0; transform: translateX(-12px); } to { opacity: 1; transform: translateX(0); } }
 @keyframes partyCardIn { from { opacity: 0; transform: translateY(12px); } to { opacity: 1; transform: translateY(0); } }
 @keyframes partyFloat { 0%, 100% { transform: translateY(0) rotate(0); } 50% { transform: translateY(8px) rotate(4deg); } }
+@keyframes partyGradientShift { 0%, 100% { background-position: 0% 50%; } 50% { background-position: 100% 50%; } }
+@keyframes partyGlowDrift { from { transform: translate3d(-28px, 0, 0) scale(.88); opacity: .55; } to { transform: translate3d(32px, 22px, 0) scale(1.15); opacity: .95; } }
 
 @layer base {
   * {
