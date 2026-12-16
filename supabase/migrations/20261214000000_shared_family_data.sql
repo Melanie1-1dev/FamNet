@@ -54,6 +54,40 @@ create index if not exists family_members_user_idx on public.family_members(user
 create index if not exists family_invites_family_expiry_idx on public.family_invites(family_id, expires_at);
 create index if not exists family_records_family_type_idx on public.family_records(family_id, entity_type, created_at desc);
 
+-- Bills already exist in the project and remain in their existing table.
+-- Replace the former owner-only access rule with family membership access.
+alter table public.bills add column if not exists created_by uuid references auth.users(id);
+drop policy if exists "Users manage their own bills" on public.bills;
+drop policy if exists bills_family_read on public.bills;
+create policy bills_family_read on public.bills for select to authenticated
+  using (exists (
+    select 1 from public.family_members m
+    where m.family_id::text = bills.family_id and m.user_id = auth.uid()
+      and m.role in ('admin','parent')
+  ));
+drop policy if exists bills_family_insert on public.bills;
+create policy bills_family_insert on public.bills for insert to authenticated
+  with check (exists (
+    select 1 from public.family_members m where m.family_id::text = bills.family_id
+      and m.user_id = auth.uid() and m.role in ('admin','parent')
+  ));
+drop policy if exists bills_family_update on public.bills;
+create policy bills_family_update on public.bills for update to authenticated
+  using (exists (
+    select 1 from public.family_members m where m.family_id::text = bills.family_id
+      and m.user_id = auth.uid() and m.role in ('admin','parent')
+  ))
+  with check (exists (
+    select 1 from public.family_members m where m.family_id::text = bills.family_id
+      and m.user_id = auth.uid() and m.role in ('admin','parent')
+  ));
+drop policy if exists bills_family_delete on public.bills;
+create policy bills_family_delete on public.bills for delete to authenticated
+  using (exists (
+    select 1 from public.family_members m where m.family_id::text = bills.family_id
+      and m.user_id = auth.uid() and m.role in ('admin','parent')
+  ));
+
 create or replace function public.has_family_role(p_family_id uuid, p_roles text[])
 returns boolean
 language sql stable security definer
@@ -67,7 +101,7 @@ as $$
   );
 $$;
 
-create or replace function public.create_family(p_name text, p_currency text default 'RWF')
+create or replace function public.create_family(p_name text, p_currency text default 'RWF', p_family_id uuid default null)
 returns public.families
 language plpgsql security definer
 set search_path = public
@@ -75,8 +109,8 @@ as $$
 declare f public.families;
 begin
   if auth.uid() is null then raise exception 'Sign in is required'; end if;
-  insert into public.families(name, currency, created_by)
-  values (trim(p_name), coalesce(nullif(trim(p_currency), ''), 'RWF'), auth.uid())
+  insert into public.families(id, name, currency, created_by)
+  values (coalesce(p_family_id, gen_random_uuid()), trim(p_name), coalesce(nullif(trim(p_currency), ''), 'RWF'), auth.uid())
   returning * into f;
   insert into public.family_members(family_id, user_id, role, created_by)
   values (f.id, auth.uid(), 'admin', auth.uid());
@@ -130,8 +164,8 @@ as $$ begin new.updated_at = now(); return new; end; $$;
 
 revoke all on function public.has_family_role(uuid, text[]) from public;
 grant execute on function public.has_family_role(uuid, text[]) to authenticated;
-revoke all on function public.create_family(text, text) from public;
-grant execute on function public.create_family(text, text) to authenticated;
+revoke all on function public.create_family(text, text, uuid) from public;
+grant execute on function public.create_family(text, text, uuid) to authenticated;
 revoke all on function public.create_family_invite(uuid, text, integer) from public;
 grant execute on function public.create_family_invite(uuid, text, integer) to authenticated;
 revoke all on function public.accept_family_invite(text, text) from public;
@@ -141,6 +175,7 @@ alter table public.families enable row level security;
 alter table public.family_members enable row level security;
 alter table public.family_invites enable row level security;
 alter table public.family_records enable row level security;
+grant select, insert, update, delete on public.families, public.family_members, public.family_invites, public.family_records to authenticated;
 
 drop policy if exists families_member_read on public.families;
 create policy families_member_read on public.families for select to authenticated
@@ -162,19 +197,29 @@ drop policy if exists family_invites_parent_read on public.family_invites;
 create policy family_invites_parent_read on public.family_invites for select to authenticated
   using (public.has_family_role(family_id, array['admin','parent']));
 drop policy if exists family_invites_parent_manage on public.family_invites;
-create policy family_invites_parent_manage on public.family_invites for all to authenticated
-  using (public.has_family_role(family_id, array['admin','parent']))
-  with check (public.has_family_role(family_id, array['admin','parent']));
+drop policy if exists family_invites_parent_delete on public.family_invites;
+create policy family_invites_parent_delete on public.family_invites for delete to authenticated
+  using (public.has_family_role(family_id, array['admin','parent']));
 
 drop policy if exists family_records_member_read on public.family_records;
 create policy family_records_member_read on public.family_records for select to authenticated
-  using (public.has_family_role(family_id, array['admin','parent','child','viewer']));
+  using (
+    public.has_family_role(family_id, array['admin','parent'])
+    or (
+      entity_type not in ('Income','Expense','Bill','Budget','SavingsGoal','SavingsContribution','FinancialGoal')
+      and public.has_family_role(family_id, array['child','viewer'])
+    )
+  );
 drop policy if exists family_records_member_insert on public.family_records;
 create policy family_records_member_insert on public.family_records for insert to authenticated
   with check (
     created_by = auth.uid()
-    and public.has_family_role(family_id, array['admin','parent','child'])
-    and (entity_type <> 'FamilyRequest' or coalesce(data->>'status', 'pending') = 'pending')
+    and (
+      public.has_family_role(family_id, array['admin','parent'])
+      or (public.has_family_role(family_id, array['child'])
+        and entity_type = 'FamilyRequest'
+        and coalesce(data->>'status', 'pending') = 'pending')
+    )
   );
 drop policy if exists family_records_parent_update on public.family_records;
 create policy family_records_parent_update on public.family_records for update to authenticated
@@ -205,6 +250,20 @@ drop trigger if exists family_records_touch_updated_at on public.family_records;
 create trigger family_records_touch_updated_at before update on public.family_records
   for each row execute function public.touch_updated_at();
 
--- Realtime is opt-in for new tables so sync can be enabled by the app after
--- publication settings are confirmed in the target Supabase project.
+-- Add the shared tables to Supabase Realtime when its default publication is present.
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'family_members') then
+      alter publication supabase_realtime add table public.family_members;
+    end if;
+    if not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'family_records') then
+      alter publication supabase_realtime add table public.family_records;
+    end if;
+    if to_regclass('public.bills') is not null and not exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'bills') then
+      alter publication supabase_realtime add table public.bills;
+    end if;
+  end if;
+end;
+$$;
 

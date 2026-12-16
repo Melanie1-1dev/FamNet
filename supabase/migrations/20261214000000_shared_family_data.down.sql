@@ -11,12 +11,32 @@ begin
 end;
 $$;
 
+drop policy if exists bills_family_read on public.bills;
+drop policy if exists bills_family_insert on public.bills;
+drop policy if exists bills_family_update on public.bills;
+drop policy if exists bills_family_delete on public.bills;
+create policy "Users manage their own bills" on public.bills for all to authenticated
+  using (auth.uid() = user_id) with check (auth.uid() = user_id);
+
+do $$
+begin
+  if exists (select 1 from pg_publication where pubname = 'supabase_realtime') then
+    if exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'family_members') then
+      alter publication supabase_realtime drop table public.family_members;
+    end if;
+    if exists (select 1 from pg_publication_tables where pubname = 'supabase_realtime' and schemaname = 'public' and tablename = 'family_records') then
+      alter publication supabase_realtime drop table public.family_records;
+    end if;
+  end if;
+end;
+$$;
+
 drop table public.family_records;
 drop table public.family_invites;
 drop table public.family_members;
 drop table public.families;
 drop function public.accept_family_invite(text, text);
 drop function public.create_family_invite(uuid, text, integer);
-drop function public.create_family(text, text);
+drop function public.create_family(text, text, uuid);
 drop function public.has_family_role(uuid, text[]);
 drop function public.touch_updated_at();

@@ -8,7 +8,8 @@
     "build": "vite build",
     "lint": "eslint .",
     "preview": "vite preview",
-    "api:dev": "node --env-file-if-exists=.env server/index.js"
+    "api:dev": "node --env-file-if-exists=.env server/index.js",
+    "appointments:migrate": "node --env-file-if-exists=.env scripts/migrate-appointments.js"
   },
   "dependencies": {
     "@hookform/resolvers": "^5.9.1",

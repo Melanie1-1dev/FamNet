@@ -1,4 +1,4 @@
-import React, { useState } from "react";
+import { useState } from "react";
 import { db } from "@/api/db";
 import { useFamily } from "@/lib/FamilyContext";
 import { useFamilyData } from "@/lib/useFamilyData";
@@ -7,6 +7,7 @@ import { SectionCard, EmptyState, Badge } from "@/Components/uiBits";
 import { RWF, formatDate } from "@/lib/famNestUtils";
 import { Plus, Users, Trash2, Loader2, Baby } from "lucide-react";
 import ChildProfileCard from "@/Components/ChildProfileCard";
+import { supabaseData, supabaseRpc, supabaseSharedDataEnabled } from "@/api/supabase";
 
 const FIELDS = [
   { name: "name", label: "Full Name", required: true },
@@ -19,13 +20,36 @@ const FIELDS = [
 ];
 
 export default function Family() {
-  const { familyId, family } = useFamily();
+  const { familyId, family, user, members: accountMembers } = useFamily();
   const d = useFamilyData();
   const [open, setOpen] = useState(false);
   const [selected, setSelected] = useState(null);
   const [tab, setTab] = useState("all");
+  const [inviteOpen, setInviteOpen] = useState(false);
+  const [inviteRole, setInviteRole] = useState("child");
+  const [inviteUrl, setInviteUrl] = useState("");
+  const [inviteError, setInviteError] = useState("");
+  const [inviteBusy, setInviteBusy] = useState(false);
 
   const children = d.members.filter((m) => m.relationship === "child" || m.role === "child");
+  const myRole = accountMembers.find((member) => member.user_id === user?.id)?.role;
+  const mayInvite = !supabaseSharedDataEnabled || ["admin", "parent"].includes(myRole);
+
+  const createInvite = async () => {
+    setInviteBusy(true);
+    setInviteError("");
+    try {
+      const code = await supabaseRpc("create_family_invite", { p_family_id: familyId, p_role: inviteRole, p_hours: 168 });
+      const joinPath = `/?invite=${encodeURIComponent(code)}`;
+      setInviteUrl(`${window.location.origin}/login?returnTo=${encodeURIComponent(joinPath)}`);
+    } catch (error) { setInviteError(error?.message || "Could not create invite. Check the shared-family migration and your family role."); }
+    finally { setInviteBusy(false); }
+  };
+
+  const copyInvite = async () => {
+    try { await navigator.clipboard.writeText(inviteUrl); }
+    catch { setInviteError("Copy wasn’t available. Select and copy the invite link manually."); }
+  };
 
   const submit = async (vals) => {
     await db.entities.FamilyMember.create({ ...vals, can_view_finance: vals.can_view_finance === "Yes", family_id: familyId });
@@ -33,7 +57,17 @@ export default function Family() {
     setOpen(false); d.reload();
   };
 
-  const del = async (m) => { if (!confirm(`Remove ${m.name}?`)) return; await db.entities.FamilyMember.delete(m.id); setSelected(null); d.reload(); };
+  const del = async (m) => {
+    if (!confirm(`Remove ${m.name} from this family?`)) return;
+    if (supabaseSharedDataEnabled && m.user_id) {
+      await supabaseData("family_members", `family_id=eq.${encodeURIComponent(familyId)}&user_id=eq.${encodeURIComponent(m.user_id)}`, { method: "DELETE", prefer: "return=minimal" });
+      window.location.reload();
+      return;
+    }
+    await db.entities.FamilyMember.delete(m.id);
+    setSelected(null);
+    d.reload();
+  };
 
   if (d.loading) return <div className="flex justify-center py-20"><Loader2 className="animate-spin text-emerald-600" /></div>;
 
@@ -50,8 +84,23 @@ export default function Family() {
           <h1 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Family</h1>
           <p className="text-sm text-stone-400">{family?.name} • {d.members.length} members</p>
         </div>
-        <button onClick={() => setOpen(true)} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold"><Plus size={18} /> Add Member</button>
+        {mayInvite && (supabaseSharedDataEnabled ? <button onClick={() => { setInviteOpen((value) => !value); setInviteUrl(""); setInviteError(""); }} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold"><Plus size={18} /> Invite family</button> : <button onClick={() => setOpen(true)} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold"><Plus size={18} /> Add Member</button>)}
       </div>
+
+      {inviteOpen && <SectionCard className="border-emerald-200 bg-emerald-50/50 dark:border-emerald-900 dark:bg-emerald-950/20">
+        <h2 className="font-semibold text-stone-800 dark:text-stone-100">Invite someone to your family</h2>
+        <p className="mt-1 text-sm text-stone-500">The link expires after 7 days and can be accepted once.</p>
+        <div className="mt-4 flex flex-wrap items-end gap-3">
+          <label className="min-w-48 flex-1 text-sm font-medium text-stone-600 dark:text-stone-300">Role
+            <select value={inviteRole} onChange={(event) => setInviteRole(event.target.value)} className="mt-1 block w-full rounded-xl border border-stone-200 bg-white px-3 py-2.5 dark:border-stone-700 dark:bg-stone-900">
+              <option value="child">Child</option><option value="parent">Parent</option><option value="viewer">Viewer</option>
+            </select>
+          </label>
+          {!inviteUrl && <button disabled={inviteBusy} onClick={createInvite} className="rounded-xl bg-emerald-600 px-4 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{inviteBusy ? "Creating…" : "Create invite link"}</button>}
+        </div>
+        {inviteUrl && <div className="mt-3 flex flex-col gap-2 sm:flex-row"><input readOnly value={inviteUrl} className="min-w-0 flex-1 rounded-xl border border-stone-200 bg-white px-3 py-2 text-sm dark:border-stone-700 dark:bg-stone-900" /><button onClick={copyInvite} className="rounded-xl border border-emerald-200 px-4 py-2 text-sm font-semibold text-emerald-700 hover:bg-emerald-50">Copy link</button></div>}
+        {inviteError && <p role="alert" className="mt-3 text-sm text-rose-600">{inviteError}</p>}
+      </SectionCard>}
 
       {d.members.length === 0 ? (
         <SectionCard><EmptyState icon={Users} title="No family members" /></SectionCard>
@@ -118,7 +167,7 @@ export default function Family() {
               {selected.responsibilities && <div className="text-stone-500">Responsibilities: {selected.responsibilities}</div>}
               <div className="text-stone-500">Finance access: <Badge className={selected.can_view_finance ? "bg-emerald-100 text-emerald-700" : "bg-stone-100 text-stone-500"}>{selected.can_view_finance ? "Yes" : "No"}</Badge></div>
             </div>
-            <button onClick={() => del(selected)} className="w-full mt-4 py-2 rounded-xl bg-red-50 text-red-600 text-sm font-medium hover:bg-red-100 flex items-center justify-center gap-1.5"><Trash2 size={15} /> Remove member</button>
+            {(!supabaseSharedDataEnabled || (myRole === "admin" && selected.user_id !== user?.id)) && <button onClick={() => del(selected)} className="w-full mt-4 py-2 rounded-xl bg-red-50 text-red-600 text-sm font-medium hover:bg-red-100 flex items-center justify-center gap-1.5"><Trash2 size={15} /> Remove member</button>}
           </div>
         </div>
       )}

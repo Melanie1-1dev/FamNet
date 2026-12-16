@@ -1,5 +1,15 @@
 # FamNest bill email reminders
 
+## Shared family data rollout (Phase 1)
+
+The draft `migrations/20261214000000_shared_family_data.sql` adds the shared-family backend used by the create/join and invite flow. It creates `families`, `family_members`, `family_invites`, and `family_records`; adds role-based RLS; creates RPC functions for family creation, invite creation, and invite acceptance; and enables Realtime for family records and bills when the project's `supabase_realtime` publication is available. The application uses these tables only when `VITE_SHARED_FAMILY_DATA=true` is set in the frontend environment.
+
+The migration is additive to the family schema. It also changes the existing `bills` table's RLS from owner-only access to admin/parent reads and writes, and adds a nullable `created_by` UUID column. Child and viewer accounts cannot read bills or finance records; admins and parents can. Existing bill rows are not deleted or rewritten. When a valid local family UUID exists, onboarding reuses it for the new shared family so existing bill rows remain associated; otherwise the confirmed import copies browser bills to the new family. The original localStorage data remains in the browser after import.
+
+The paired `20261214000000_shared_family_data.down.sql` rollback first checks that the new family tables are empty. If any family or record rows exist, it stops without removing them. On an empty schema it restores the former owner-only bills policy and removes the new family tables/functions. It intentionally leaves the nullable `bills.created_by` column in place so rollback cannot discard values written after migration.
+
+Do not run the migration until the app code and production environment are ready. Before running it, inspect the SQL and confirm the existing `bills` migration has already been applied. After migration, deploy the app with the public `VITE_SHARED_FAMILY_DATA=true` variable and test family creation, invite acceptance, role access, and a confirmed import using non-sensitive test data. Do not put service-role keys in frontend variables.
+
 > Appointment notification backend setup is documented in the project root `README.md`. Its `20261015000000_appointments.sql` migration is plain PostgreSQL and is separate from the Supabase bill reminder schema below.
 
 ## What is already configured

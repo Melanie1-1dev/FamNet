@@ -63,4 +63,5 @@ const server = createServer(async (request, response) => {
   }
 });
 
-server.listen(port, () => console.info(`FamNest2 API on http://localhost:${port} (${mode}, ${emailProvider.mode} email)`));
+// Legacy API is local-development-only; it has no Auth or family-level RLS.
+server.listen(port, "127.0.0.1", () => console.info(`FamNest2 legacy API on http://127.0.0.1:${port} (${mode}, ${emailProvider.mode} email)`));

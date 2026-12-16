@@ -1,5 +1,5 @@
 import GoogleSignInButton from "@/Components/GoogleSignInButton";
-import React, { useState } from "react";
+import { useState } from "react";
 import { Link } from "react-router-dom";
 import { db } from "@/api/db";
 import { Button } from "@/Components/ui/button";
@@ -64,7 +64,7 @@ export default function Register() {
         <div role="status" className="rounded-lg border border-emerald-200 bg-emerald-50 p-4 text-sm text-emerald-800">
           <p className="font-medium">Account created. Check your email to confirm your address.</p>
           <p className="mt-1">After confirming, return here and sign in with {email}.</p>
-          <Link to="/login" className="mt-3 inline-block font-medium underline">Go to login</Link>
+          <Link to={"/login" + (returnTo !== "/" ? "?returnTo=" + encodeURIComponent(returnTo) : "")} className="mt-3 inline-block font-medium underline">Go to login</Link>
         </div>
       ) : <>
       {error && (

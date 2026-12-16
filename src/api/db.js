@@ -5,7 +5,7 @@
 import {
   cachedSupabaseUser, clearSupabaseSession, reminderSettingsUpsert,
   requestPasswordReset, supabaseAuth, supabaseConfigured, supabaseData,
-  supabaseSession,
+  supabaseSession, supabaseSharedDataEnabled,
 } from "@/api/supabase";
 
 const PREFIX = "famnest:";
@@ -236,9 +236,15 @@ function makeEntity(name) {
   const key = "entity:" + name;
   const all = () => read(key, []);
   const remoteBills = name === "Bill" && supabaseConfigured;
+  const remoteRecords = supabaseSharedDataEnabled && !["Family", "Bill"].includes(name);
   const billFromRemote = (row) => ({ ...row, created_date: row.created_at, updated_date: row.updated_at });
   const billToRemote = (row) => {
-    const { created_date, updated_date, created_by, created_by_id, ...bill } = row;
+    const bill = { ...row };
+    const { created_date, updated_date } = bill;
+    delete bill.created_date;
+    delete bill.updated_date;
+    delete bill.created_by;
+    delete bill.created_by_id;
     return { ...bill, ...(created_date ? { created_at: created_date } : {}), ...(updated_date ? { updated_at: updated_date } : {}) };
   };
   const billFilter = (query = {}) => {
@@ -266,9 +272,27 @@ function makeEntity(name) {
       created_by_id: user?.id || null,
     };
   };
+  const recordFromRemote = (record) => ({ ...record.data, id: record.id, family_id: record.family_id, created_by_id: record.created_by, created_date: record.created_at, updated_date: record.updated_at });
+  const recordToRemote = (row) => {
+    const user = currentUserSync();
+    if (!user?.id) throw makeError("Sign in is required to save family data.", 401);
+    const { family_id, id, created_by_id, created_by, created_date, updated_date, ...data } = row;
+    return { id, family_id, entity_type: name, data: { ...data, id, family_id, created_by, created_by_id, created_date, updated_date }, created_by: user.id };
+  };
+  const getRemoteRecords = async (familyId) => {
+    const params = new URLSearchParams({ select: "id,family_id,entity_type,data,created_by,created_at,updated_at", entity_type: `eq.${name}` });
+    if (familyId) params.set("family_id", `eq.${familyId}`);
+    return (await supabaseData("family_records", params.toString())).map(recordFromRemote);
+  };
 
   return {
     async filter(query, sort, limit) {
+      if (remoteRecords) {
+        const familyId = query?.family_id;
+        let rows = sortRecords((await getRemoteRecords(familyId)).filter((row) => matches(row, query)), sort);
+        if (limit) rows = rows.slice(0, limit);
+        return rows;
+      }
       if (remoteBills) {
         const params = new URLSearchParams(billFilter(query));
         if (sort) params.set("order", `${sort.startsWith("-") ? sort.slice(1) : sort}.${sort.startsWith("-") ? "desc" : "asc"}`);
@@ -280,12 +304,18 @@ function makeEntity(name) {
       return rows;
     },
     async list(sort, limit) {
+      if (remoteRecords) return this.filter({}, sort, limit);
       if (remoteBills) return this.filter({}, sort, limit);
       let rows = sortRecords(all(), sort);
       if (limit) rows = rows.slice(0, limit);
       return rows;
     },
     async get(id) {
+      if (remoteRecords) {
+        const rows = await supabaseData("family_records", `select=id,family_id,entity_type,data,created_by,created_at,updated_at&id=eq.${encodeURIComponent(id)}&entity_type=eq.${encodeURIComponent(name)}&limit=1`);
+        if (!rows.length) throw makeError(`${name} not found`, 404);
+        return recordFromRemote(rows[0]);
+      }
       if (remoteBills) {
         const rows = await supabaseData("bills", `select=*&id=eq.${encodeURIComponent(id)}&limit=1`);
         if (!rows.length) throw makeError(`${name} not found`, 404);
@@ -297,9 +327,13 @@ function makeEntity(name) {
     },
     async create(data) {
       const row = build(data);
+      if (remoteRecords) {
+        const saved = await supabaseData("family_records", "", { method: "POST", body: recordToRemote(row) });
+        return recordFromRemote(saved[0]);
+      }
       if (remoteBills) {
         const user = currentUserSync();
-        const rows = await supabaseData("bills", "", { method: "POST", body: billToRemote({ ...row, user_id: user.id }) });
+        const rows = await supabaseData("bills", "", { method: "POST", body: { ...billToRemote(row), user_id: user.id, created_by: user.id } });
         return billFromRemote(rows[0]);
       }
       write(key, [...all(), row]);
@@ -307,16 +341,30 @@ function makeEntity(name) {
     },
     async bulkCreate(items) {
       const rows = (items || []).map(build);
+      if (remoteRecords) {
+        if (!rows.length) return [];
+        const saved = await supabaseData("family_records", "", { method: "POST", body: rows.map(recordToRemote) });
+        return saved.map(recordFromRemote);
+      }
       if (remoteBills) {
         if (!rows.length) return [];
         const user = currentUserSync();
-        const saved = await supabaseData("bills", "", { method: "POST", body: rows.map((row) => billToRemote({ ...row, user_id: user.id })) });
+        const saved = await supabaseData("bills", "", { method: "POST", body: rows.map((row) => ({ ...billToRemote(row), user_id: user.id, created_by: user.id })) });
         return saved.map(billFromRemote);
       }
       write(key, [...all(), ...rows]);
       return rows;
     },
     async update(id, patch) {
+      if (remoteRecords) {
+        const current = await this.get(id);
+        const merged = { ...current, ...patch, id, updated_date: new Date().toISOString() };
+        const data = { ...merged };
+        delete data.created_by_id;
+        const rows = await supabaseData("family_records", `id=eq.${encodeURIComponent(id)}&entity_type=eq.${encodeURIComponent(name)}`, { method: "PATCH", body: { data } });
+        if (!rows.length) throw makeError(`${name} not found`, 404);
+        return recordFromRemote(rows[0]);
+      }
       if (remoteBills) {
         const rows = await supabaseData("bills", `id=eq.${encodeURIComponent(id)}`, { method: "PATCH", body: { ...patch, updated_at: new Date().toISOString() } });
         if (!rows.length) throw makeError(`${name} not found`, 404);
@@ -330,6 +378,7 @@ function makeEntity(name) {
       return rows[idx];
     },
     async bulkUpdate(items) {
+      if (remoteRecords) return Promise.all((items || []).map(({ id, ...patch }) => this.update(id, patch)));
       if (remoteBills) return Promise.all((items || []).map(({ id, ...patch }) => this.update(id, patch)));
       const rows = all();
       const now = new Date().toISOString();
@@ -344,6 +393,10 @@ function makeEntity(name) {
       return updated;
     },
     async delete(id) {
+      if (remoteRecords) {
+        await supabaseData("family_records", `id=eq.${encodeURIComponent(id)}&entity_type=eq.${encodeURIComponent(name)}`, { method: "DELETE", prefer: "return=minimal" });
+        return { success: true };
+      }
       if (remoteBills) {
         await supabaseData("bills", `id=eq.${encodeURIComponent(id)}`, { method: "DELETE", prefer: "return=minimal" });
         return { success: true };
@@ -352,6 +405,13 @@ function makeEntity(name) {
       return { success: true };
     },
     async deleteMany(query) {
+      if (remoteRecords) {
+        const rows = (await getRemoteRecords(query?.family_id)).filter((row) => matches(row, query));
+        if (!rows.length) return { deleted: 0 };
+        const ids = rows.map((row) => row.id).join(",");
+        await supabaseData("family_records", `id=in.(${ids})&entity_type=eq.${encodeURIComponent(name)}`, { method: "DELETE", prefer: "return=minimal" });
+        return { deleted: rows.length };
+      }
       if (remoteBills) {
         const params = new URLSearchParams(billFilter(query));
         params.delete("select");
@@ -392,6 +452,109 @@ const entities = new Proxy({}, {
     return entityCache[name];
   },
 });
+
+const LOCAL_ENTITY_PREFIX = PREFIX + "entity:";
+const IMPORTED_PREFIX = PREFIX + "shared-imported:";
+const validUuid = (value) => /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i.test(String(value || ""));
+
+function getLegacyFamily(email) {
+  const legacyFamilies = read("entity:Family", []);
+  return legacyFamilies.find((family) => normEmail(family.created_by) === normEmail(email))
+    || (legacyFamilies.length === 1 ? legacyFamilies[0] : null);
+}
+
+function collectLegacyFamilyData(localFamilyId) {
+  const entitiesFound = [];
+  for (let index = 0; index < window.localStorage.length; index++) {
+    const key = window.localStorage.key(index);
+    if (!key?.startsWith(LOCAL_ENTITY_PREFIX)) continue;
+    const name = key.slice(LOCAL_ENTITY_PREFIX.length);
+    if (name === "Family") continue;
+    const rows = read(key.slice(PREFIX.length), []);
+    const familyRows = (Array.isArray(rows) ? rows : []).filter((row) => row.family_id === localFamilyId);
+    if (familyRows.length) entitiesFound.push({ name, rows: familyRows });
+  }
+  return entitiesFound;
+}
+
+export function previewLocalFamilyImport(email, remoteFamilyId, userId) {
+  const localFamily = getLegacyFamily(email);
+  if (!localFamily) return { localFamily: null, entities: [], total: 0, alreadyImported: false };
+  const marker = IMPORTED_PREFIX + remoteFamilyId;
+  const entitiesFound = collectLegacyFamilyData(localFamily.id)
+    .filter(({ name }) => !(name === "Bill" && userId && read(`bill-imported:${userId}`, false)))
+    .map(({ name, rows }) => ({ name, count: rows.length }));
+  return {
+    localFamily: { id: localFamily.id, name: localFamily.name, is_demo: Boolean(localFamily.is_demo) },
+    entities: entitiesFound,
+    total: entitiesFound.reduce((sum, item) => sum + item.count, 0),
+    alreadyImported: read(marker, false),
+  };
+}
+
+export async function importLocalFamilyData({ email, remoteFamilyId, userId, confirmed }) {
+  if (confirmed !== true) throw makeError("Confirm the import before copying local data.", 400);
+  if (!supabaseSharedDataEnabled) throw makeError("Shared family data is not enabled yet.", 400);
+  if (!remoteFamilyId || !userId) throw makeError("A signed-in family and user are required.", 400);
+  const marker = IMPORTED_PREFIX + remoteFamilyId;
+  if (read(marker, false)) return { imported: 0, alreadyImported: true };
+  const localFamily = getLegacyFamily(email);
+  if (!localFamily) throw makeError("No matching FamNest family was found in this browser.", 404);
+  const entitiesFound = collectLegacyFamilyData(localFamily.id)
+    .filter(({ name }) => !(name === "Bill" && read(`bill-imported:${userId}`, false)));
+  if (!entitiesFound.length) {
+    write(marker, true);
+    return { imported: 0, alreadyImported: false };
+  }
+
+  // Keep a stable ID map so retries after a network interruption update the
+  // same remote rows. The original localStorage values are never modified.
+  const mapKey = `shared-import-id-map:${remoteFamilyId}`;
+  const idMap = read(mapKey, {});
+  for (const { rows } of entitiesFound) {
+    for (const row of rows) {
+      if (!idMap[row.id]) idMap[row.id] = validUuid(row.id) ? row.id : newId();
+    }
+  }
+  write(mapKey, idMap);
+  const rewriteIds = (value) => {
+    if (typeof value === "string") return idMap[value] || value;
+    if (Array.isArray(value)) return value.map(rewriteIds);
+    if (value && typeof value === "object") return Object.fromEntries(Object.entries(value).map(([key, child]) => [key, rewriteIds(child)]));
+    return value;
+  };
+
+  let imported = 0;
+  for (const { name, rows } of entitiesFound) {
+    if (name === "Bill") {
+      const bills = rows.map((source) => {
+        const row = rewriteIds(source);
+        const bill = { ...row };
+        const { created_date, updated_date } = bill;
+        delete bill.created_date;
+        delete bill.updated_date;
+        delete bill.created_by;
+        delete bill.created_by_id;
+        return { ...bill, id: idMap[source.id], user_id: userId, created_by: userId, family_id: remoteFamilyId, ...(created_date ? { created_at: created_date } : {}), ...(updated_date ? { updated_at: updated_date } : {}) };
+      });
+      for (let start = 0; start < bills.length; start += 40) {
+        await supabaseData("bills", "on_conflict=id", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: bills.slice(start, start + 40) });
+      }
+    } else {
+      const records = rows.map((source) => {
+        const data = rewriteIds(source);
+        const id = idMap[source.id];
+        return { id, family_id: remoteFamilyId, entity_type: name, data: { ...data, id, family_id: remoteFamilyId }, created_by: userId };
+      });
+      for (let start = 0; start < records.length; start += 40) {
+        await supabaseData("family_records", "on_conflict=id", { method: "POST", prefer: "resolution=merge-duplicates,return=minimal", body: records.slice(start, start + 40) });
+      }
+    }
+    imported += rows.length;
+  }
+  write(marker, true);
+  return { imported, alreadyImported: false };
+}
 
 /* ---------------------------------- files --------------------------------- */
 

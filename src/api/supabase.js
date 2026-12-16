@@ -1,8 +1,12 @@
+import { createClient } from "@supabase/supabase-js";
+
 const url = (import.meta.env.VITE_SUPABASE_URL || "").replace(/\/$/, "");
 const apiKey = import.meta.env.VITE_SUPABASE_ANON_KEY || "";
 const SESSION_KEY = "famnest:supabase-session";
 
 export const supabaseConfigured = Boolean(url && apiKey && !url.includes("YOUR_PROJECT_REF"));
+// Enable only after the shared-family migration has been applied to Supabase.
+export const supabaseSharedDataEnabled = supabaseConfigured && import.meta.env.VITE_SHARED_FAMILY_DATA === "true";
 
 const readSession = () => {
   try {
@@ -70,6 +74,11 @@ export async function supabaseSession() {
   return session;
 }
 
+export const supabaseRealtimeClient = supabaseConfigured ? createClient(url, apiKey, {
+  auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false },
+  accessToken: async () => (await supabaseSession())?.access_token || null,
+}) : null;
+
 export function cachedSupabaseUser() { return toUser(readSession()?.user); }
 export function setSupabaseSession(session) {
   if (session?.access_token) {
@@ -124,6 +133,11 @@ export async function supabaseData(table, query = "", { method = "GET", body, pr
     throw new Error(result.message || result.msg || `Supabase request failed (${response.status})`);
   }
   return response.status === 204 ? null : response.json();
+}
+
+export async function supabaseRpc(functionName, body = {}) {
+  const rows = await supabaseData(`rpc/${functionName}`, "", { method: "POST", body });
+  return rows;
 }
 
 export const currentSupabaseUserId = () => cachedSupabaseUser()?.id;

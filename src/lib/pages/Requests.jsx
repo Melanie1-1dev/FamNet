@@ -1,11 +1,12 @@
-import React, { useState, useEffect } from "react";
+import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { db } from "@/api/db";
+import { supabaseSharedDataEnabled } from "@/api/supabase";
 import { useFamily } from "@/lib/FamilyContext";
 import { useFamilyData } from "@/lib/useFamilyData";
 import FormModal from "@/Components/FormModal";
 import { SectionCard, Badge, EmptyState } from "@/Components/uiBits";
-import { RWF, formatDate, statusColor, statusLabel } from "@/lib/famNestUtils";
+import { RWF, statusColor, statusLabel } from "@/lib/famNestUtils";
 import { MessageSquare, Plus, Check, X, HelpCircle, Loader2 } from "lucide-react";
 
 const FIELDS = [
@@ -17,18 +18,24 @@ const FIELDS = [
 ];
 
 export default function Requests() {
-  const { familyId } = useFamily();
+  const { familyId, members: accountMembers, user } = useFamily();
   const d = useFamilyData();
   const [params, setParams] = useSearchParams();
   const [open, setOpen] = useState(false);
+  const myRole = accountMembers.find((member) => member.user_id === user?.id)?.role;
+  const sharedMode = supabaseSharedDataEnabled;
+  const canRequest = !sharedMode || ["admin", "parent", "child"].includes(myRole);
+  const canApprove = !sharedMode || ["admin", "parent"].includes(myRole);
+  const requestFields = sharedMode ? FIELDS.filter((field) => field.name !== "requested_by") : FIELDS;
 
-  useEffect(() => { if (params.get("new") === "request") setOpen(true); }, [params]);
   const close = () => { setOpen(false); params.delete("new"); setParams(params); };
 
   const submit = async (vals) => {
-    await db.entities.FamilyRequest.create({ ...vals, estimated_cost: Number(vals.estimated_cost || 0), family_id: familyId, status: "pending" });
-    await db.entities.ActivityLog.create({ family_id: familyId, action: "request_submitted", description: `${vals.requested_by} requested ${vals.title}`, date: new Date().toISOString() });
-    await db.entities.Notification.create({ family_id: familyId, title: `New request from ${vals.requested_by}`, message: `${vals.requested_by} requested ${vals.title} (${RWF(vals.estimated_cost || 0)})`, type: "request" });
+    const requestedBy = sharedMode ? (user?.full_name || user?.email || "Family member") : vals.requested_by;
+    await db.entities.FamilyRequest.create({ ...vals, requested_by: requestedBy, estimated_cost: Number(vals.estimated_cost || 0), family_id: familyId, status: "pending" });
+    if (sharedMode) { close(); d.reload(); return; }
+    await db.entities.ActivityLog.create({ family_id: familyId, action: "request_submitted", description: `${requestedBy} requested ${vals.title}`, date: new Date().toISOString() });
+    await db.entities.Notification.create({ family_id: familyId, title: `New request from ${requestedBy}`, message: `${requestedBy} requested ${vals.title} (${RWF(vals.estimated_cost || 0)})`, type: "request" });
     close(); d.reload();
   };
 
@@ -36,7 +43,7 @@ export default function Requests() {
     await db.entities.FamilyRequest.update(r.id, { status });
     await db.entities.ActivityLog.create({ family_id: familyId, action: `request_${status}`, description: `Request ${status}: ${r.title}`, date: new Date().toISOString() });
     if (status === "approved") {
-      const req = await db.entities.Requirement.create({
+      await db.entities.Requirement.create({
         family_id: familyId, name: r.title, description: r.description || r.reason || "",
         category: "Custom", person_concerned: r.requested_by, estimated_cost: r.estimated_cost,
         priority: "medium", status: "open", related_request_id: r.id,
@@ -55,9 +62,9 @@ export default function Requests() {
           <h1 className="text-2xl font-bold text-stone-800 dark:text-stone-100">Family Requests</h1>
           <p className="text-sm text-stone-400">Review and approve requests from family members</p>
         </div>
-        <button onClick={() => setOpen(true)} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">
+        {canRequest && <button onClick={() => setOpen(true)} className="flex items-center gap-1.5 px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-sm font-semibold">
           <Plus size={18} /> New Request
-        </button>
+        </button>}
       </div>
 
       {d.requests.length === 0 ? (
@@ -78,7 +85,7 @@ export default function Requests() {
                 </div>
                 <Badge className={statusColor(r.status)}>{statusLabel(r.status)}</Badge>
               </div>
-              {r.status === "pending" && (
+              {r.status === "pending" && canApprove && (
                 <div className="flex gap-2 mt-3">
                   <button onClick={() => decide(r, "approved")} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-xs font-medium hover:bg-emerald-700"><Check size={14} /> Approve</button>
                   <button onClick={() => decide(r, "rejected")} className="flex items-center gap-1 px-3 py-1.5 rounded-lg bg-stone-100 dark:bg-stone-800 text-stone-600 text-xs font-medium hover:bg-stone-200"><X size={14} /> Reject</button>
@@ -91,7 +98,7 @@ export default function Requests() {
         </div>
       )}
 
-      <FormModal open={open} onClose={close} title="New Request" fields={FIELDS} onSubmit={submit} />
+      <FormModal open={open || params.get("new") === "request"} onClose={close} title="New Request" fields={requestFields} onSubmit={submit} />
     </div>
   );
 }
